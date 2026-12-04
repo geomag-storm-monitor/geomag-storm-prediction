@@ -11,11 +11,11 @@ These conventions keep changes understandable and reviewable. They apply to peop
 
 ## Branches
 
-For every task, create a focused branch from the intended base branch after creating its issue, and make the changes on that branch. Include the issue number in a short lowercase branch name with hyphens, for example `feature/42-noaa-ingestion`, `fix/43-missing-timestamps`, or `docs/44-setup-guide`. For Codex-created branches, use the `codex/` prefix, for example `codex/42-noaa-ingestion`. Never include secrets in branch names.
+For every task, create a focused branch from the intended base branch after creating its issue, and make the changes on that branch. Include the issue number in a short lowercase branch name with hyphens, for example `feature/42-noaa-ingestion`, `fix/43-missing-timestamps`, or `docs/44-setup-guide`. All agents must use the same naming convention and must not add agent-specific names or prefixes, such as `codex/` or `claude/`. Never include secrets in branch names.
 
 ## Commits
 
-Split the work into small, logical commits. Use Conventional Commits: `<type>(<optional scope>): <short imperative description>`. The scope is optional and can name a module, such as `ingestion`, `streaming`, or `dashboard`. Reference the task's issue number in every commit message, for example `Refs #42` in the body. Use the body for context when needed.
+Split the work into small, logical commits. Use Conventional Commits: `<type>(<optional scope>): <short imperative description>`. The scope is optional and can name a module, such as `ingestion`, `streaming`, or `dashboard`. Reference the task's issue number in every commit message, for example `Refs #42` in the body. Use the body for context when needed. Do not add agent-specific names, prefixes, attribution, or signatures to commit messages.
 
 Common types: `feat` for a feature, `fix` for a bug fix, `docs` for documentation, `test` for tests, `refactor` for behavior-preserving restructuring, `build` for build or dependency changes, `ci` for automation, and `chore` for other maintenance. Examples:
 
@@ -30,6 +30,8 @@ For a breaking change, use `!` after the type or scope and explain the impact an
 ## Pull requests
 
 - Open a focused pull request from the task branch. Keep its title and description concise, and complete the pull request template.
+- Do not add agent-specific names, prefixes, attribution, or signatures to pull request titles or descriptions.
+- When creating a pull request, request a review from another eligible repository collaborator, not the pull request author. If no eligible reviewer can be identified or the request fails, report that the review request is outstanding.
 - Explain the problem and behavior change and describe how the change was tested. State explicitly if checks could not be run.
 - Include `Closes #<issue-number>` in the pull request description for the task's issue, so GitHub closes it when the pull request is merged into the default branch. For an issue in another repository, use `Closes owner/repository#<issue-number>`.
 - Note changes to data contracts, model behavior, migrations, configuration, or operational requirements when applicable. Include screenshots for meaningful visual changes.
