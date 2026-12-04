@@ -1,0 +1,9 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Do not disclose suspected vulnerabilities, credentials, or sensitive exploit details in public issues or pull requests. A private reporting channel has not yet been established for this project and must be documented here by the maintainers before this policy can accept reports. If GitHub private vulnerability reporting is enabled, use the repository's **Security** tab to submit a private report.
+
+## Handling secrets and data
+
+Do not commit credentials, private data, or sensitive logs. Use environment variables or an appropriate secret manager for real credentials; `.env.example` must contain placeholders only. Treat local Docker Compose configuration as a development setup, not a production security configuration. Restrict access to simulation and administrative operations before exposing services outside a trusted local environment.
