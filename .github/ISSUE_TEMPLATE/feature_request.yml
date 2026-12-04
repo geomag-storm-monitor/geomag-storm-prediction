@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose a feature or improvement.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What need should this change address?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe the expected behavior and how to verify it.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and open questions
+      description: Include relevant links, constraints, or data and model assumptions.
