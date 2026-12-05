@@ -1,0 +1,29 @@
+# Local Kafka
+
+Start Docker Desktop, then run these PowerShell commands from the repository root.
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml up -d --wait
+```
+
+The Compose file runs one Apache Kafka 4.3.1 broker and controller in the same container. Connect from Windows at `127.0.0.1:9092` or from another service on the Compose network at `kafka:19092`. The controller port stays inside the Compose network. The listeners use plaintext and are intended for local development.
+
+## Publish and read a test message
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic smoke-test --partitions 1 --replication-factor 1
+'kafka-smoke-test' | docker compose -f infrastructure/compose/compose.yaml exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:19092 --topic smoke-test
+docker compose -f infrastructure/compose/compose.yaml exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:19092 --topic smoke-test --from-beginning --max-messages 1 --timeout-ms 10000
+```
+
+The consumer should print `kafka-smoke-test`.
+
+## Stop Kafka
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml down
+```
+
+The `kafka-data` volume preserves topics and messages between starts. Removing the volume deletes the broker's stored data.
+
+See the [Apache Kafka single-node example](https://github.com/apache/kafka/blob/4.3.1/docker/examples/docker-compose-files/single-node/plaintext/docker-compose.yml) for the corresponding listener and controller settings.

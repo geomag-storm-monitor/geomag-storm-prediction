@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The repository currently contains a skeleton; the components below are planned, not implemented.
+The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The repository includes a local Kafka Compose configuration. The application services below are planned.
 
 ## Data flow
 
@@ -35,7 +35,7 @@ The exact sink and consumer implementation remains to be designed and verified. 
 - **Dashboard** (`apps/dashboard`): React and TypeScript interface for time-series data, status, alerts, and simulation controls.
 - **Machine learning** (`ml`): exploratory analysis, Spark MLlib training, and evaluation using historical data.
 - **Shared packages** (`packages`): data contracts and feature definitions used across components. Shared code alone does not guarantee identical batch and streaming behavior; parity must be tested.
-- **Infrastructure** (`infrastructure`): container images and Docker Compose configuration for a local environment.
+- **Infrastructure** (`infrastructure`): the [local Compose configuration](infrastructure/compose/README.md) runs one Kafka broker with a persistent volume. Additional services will be added as their integrations are implemented.
 
 ## Data and reliability principles
 
