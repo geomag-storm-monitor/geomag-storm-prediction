@@ -43,8 +43,7 @@ Use UTC, explicit units, event provenance, and separate measurement and processi
 
 ## Open decisions
 
-- **Target and labels:** NOAA G1+ uses Kp; Dst ≤ −50 nT is a different criterion. The prediction target and label source are not yet selected.
-- **Forecast horizon and alignment:** define the horizon and how historical labels align with measurements before training.
+- **Model validation:** verify the historical joins and the availability of real-time inputs before deploying the planned three-hour Kp classifier. The [data plan](docs/data/kp-data-sources.md) defines the G1+ threshold, definitive GFZ labels, and UTC windows.
 - **Model and feature design:** validate available data, time windows, missing-data handling, and batch/stream parity before choosing the final pipeline.
 - **Operational details:** select compatible dependency versions, event schemas, retention periods, alert thresholds, and deployment settings during implementation.
 

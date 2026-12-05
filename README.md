@@ -9,7 +9,7 @@ A project for analyzing solar wind data and forecasting geomagnetic disturbances
 
 The planned stack includes Python, PySpark, Spark MLlib, Kafka, Parquet, FastAPI, PostgreSQL, React, TypeScript, and Docker Compose. Integration details and versions remain to be determined.
 
-The model target remains an open decision: the official NOAA G1+ classification is based on Kp, whereas the Dst ≤ −50 nT threshold concerns a different index. These definitions are not equivalent. The forecast horizon and label source also remain to be determined.
+The planned classifier estimates the probability of G1+ for the upcoming three-hour UTC block using definitive GFZ Kp labels. See the [data plan](docs/data/kp-data-sources.md) for sources, time alignment, and the first training table.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned components, data flow, and open decisions, and [SECURITY.md](SECURITY.md) for security guidance.
 
