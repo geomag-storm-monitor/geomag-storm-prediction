@@ -62,4 +62,6 @@ Notatnik odczytuje wyłącznie `split=train` i sprawdza górną granicę czasow�
 
 Co najmniej jednej cechy brakowało w 10,04% dodatnich bloków i 14,18% pozostałych. To porównanie opisuje łącznie cały okres treningowy, w którym pokrycie silnie zmieniało się między latami. Odrzucenie wszystkich niepełnych bloków usunęłoby 23 dodatnie bloki. Zachowujemy braki i liczniki pokrycia. Na walidacji porównamy podstawowe średnie ze wzbogaconym zestawem cech obejmującym minimum Bz, czas z ujemnym Bz i wybrane krótsze okna. Regułę wydawania prognozy w warunkach niepełnych danych również wybierzemy na walidacji.
 
-Wykonany lokalnie notatnik z czterema wykresami znajduje się w `data/processed/kp-evaluation/kp_training_eda.executed.ipynb`.
+Macierz korelacji rang Spearmana pokazuje, że zależności między trzema średnimi pomiarowymi są słabe (`|ρ| < 0,05`). Korelacje średniego Bz, prędkości i gęstości z etykietą G1+ wynoszą odpowiednio −0,14, +0,11 i +0,14. Każda komórka wykresu podaje liczbę dostępnych par. Wyniki opisują zależności pojedynczych cech na treningu.
+
+Wykonany lokalnie notatnik z pięcioma wykresami znajduje się w `data/processed/kp-evaluation/kp_training_eda.executed.ipynb`.
