@@ -11,6 +11,8 @@ The planned stack includes Python, PySpark, Spark MLlib, Kafka, Parquet, FastAPI
 
 The planned classifier estimates the probability of G1+ for the upcoming three-hour UTC block using definitive GFZ Kp labels. See the [data plan](docs/data/kp-data-sources.md) for sources, time alignment, and the first training table.
 
+The [Big Data project requirements](docs/wymagania-projektu.md) map the research hypotheses, development tools, Spark cluster training, and streaming demonstration to the deliverables for assessment.
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned components, data flow, and open decisions, and [SECURITY.md](SECURITY.md) for security guidance.
 
 ## Contributing
