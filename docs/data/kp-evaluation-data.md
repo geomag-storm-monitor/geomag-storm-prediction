@@ -65,3 +65,5 @@ Co najmniej jednej cechy brakowało w 10,04% dodatnich bloków i 14,18% pozosta�
 Macierz korelacji rang Spearmana pokazuje, że zależności między trzema średnimi pomiarowymi są słabe (`|ρ| < 0,05`). Korelacje średniego Bz, prędkości i gęstości z etykietą G1+ wynoszą odpowiednio −0,14, +0,11 i +0,14. Każda komórka wykresu podaje liczbę dostępnych par. Wyniki opisują zależności pojedynczych cech na treningu.
 
 Wykonany lokalnie notatnik z pięcioma wykresami znajduje się w `data/processed/kp-evaluation/kp_training_eda.executed.ipynb`.
+
+Porównanie modeli i wynik zamrożonego testu opisuje [dokumentacja klasyfikatora](kp-classifier.md).
