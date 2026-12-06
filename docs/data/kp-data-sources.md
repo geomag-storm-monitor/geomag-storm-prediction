@@ -23,6 +23,8 @@ Budujemy po jednym wierszu na każdy blok od **9 maja 2024, 00:00 UTC** do **13 
 
 Dla granicy bloku `t` cechy obejmują poprzednie trzy godziny `[t − 3 h, t)`, a etykieta pochodzi z GFZ dla `[t, t + 3 h)`. Próbka z czasem pomiaru równym `t` należy już do kolejnego okna wejściowego. Dla strumienia na żywo do prognozy wliczamy próbki odebrane do `t` włącznie. W archiwum zapisujemy czas odbioru jako brak, jeżeli źródło go nie udostępnia. Taki wiersz dokumentuje wyrównanie według czasu pomiaru.
 
+W wycinku z maja 2024 korzystamy z `bz_gsm` z produktu `m1m` oraz `proton_speed` i `proton_density` z `f1m`. Uwzględniamy maski i zakresy ważności NetCDF. Wymagamy normalnej jakości oraz wykluczamy wypełnienia, dane uzupełnione po czasie oraz pakiety oznaczone jako zbyt stare lub z czasem w przyszłości. Identyczny pomiar danej cechy w tej samej minucie liczymy raz. Jeśli poprawne wartości się różnią, pomijamy tę minutę dla danej cechy i raportujemy konflikt. Te reguły ograniczają wykorzystanie problematycznych próbek. Rzeczywisty czas pierwszego odbioru pozostaje nieznany.
+
 | Kolumna | Znaczenie |
 |---|---|
 | `forecast_time_utc` | Początek bloku Kp i nominalna chwila prognozy. |
@@ -32,11 +34,28 @@ Dla granicy bloku `t` cechy obejmują poprzednie trzy godziny `[t − 3 h, t)`, 
 | `kp_thirds`, `label_g1_plus` | Ostateczny Kp w trzecich jednostki oraz etykieta `1` dla `kp_thirds >= 14`, w przeciwnym razie `0`. Przy braku Kp oba pola są puste. |
 | `wind_source`, `kp_source`, `availability_basis`, `is_simulated` | Pochodzenie, podstawa wyrównania czasu i informacja o symulacji. Pierwsza tabela używa produktu DSCOVR, ostatecznego Kp GFZ i czasu pomiaru. |
 
-Przykładowe wiersze z ostatecznymi etykietami GFZ. Cechy minutowe i pokrycie wyliczymy z plików DSCOVR. [Wartości Kp za 2024 r.](https://datapub.gfz.de/download/10.5880.Kp.0001/Kp_definitive/Kp_def2024.wdc) · [Format WDC](https://datapub.gfz.de/download/10.5880.Kp.0001/kp_index_data_description_20210311.pdf)
+Wiersze kontrolne z ostatecznymi etykietami GFZ. Cechy i liczniki przeliczono niezależnie z plików DSCOVR. [Wartości Kp za 2024 r.](https://datapub.gfz.de/download/10.5880.Kp.0001/Kp_definitive/Kp_def2024.wdc) · [Format WDC](https://datapub.gfz.de/download/10.5880.Kp.0001/kp_index_data_description_20210311.pdf)
 
-| Chwila prognozy UTC | Okno wejścia UTC | Blok etykiety UTC | Kp | Etykieta |
-|---|---|---|---|---|
-| 9 maja, 00:00 | 8 maja, 21:00 – 9 maja, 00:00 | 9 maja, 00:00–03:00 | 0,667 | 0 |
-| 11 maja, 00:00 | 10 maja, 21:00 – 11 maja, 00:00 | 11 maja, 00:00–03:00 | 9,000 | 1 |
+| Początek bloku UTC | Kp | Etykieta | Średnie Bz [nT] | Średnia prędkość [km/s] | Średnia gęstość [cm⁻³] | Ważne minuty Bz / prędkości / gęstości |
+|---|---:|---:|---:|---:|---:|---:|
+| 9 maja, 00:00 | 0,667 | 0 | 1,017 | 468,342 | 6,0255 | 180 / 180 / 180 |
+| 11 maja, 00:00 | 9,000 | 1 | −15,449 | 726,483 | 27,7287 | 176 / 176 / 176 |
 
-Przy pierwszym uruchomieniu sprawdzimy oba przykłady, przypadek z brakującym pomiarem oraz granicę okna. Porównamy liczby ważnych minut z rekordami źródłowymi i sprawdzimy, że brak etykiety pozostaje widoczny. Ten wycinek służy do sprawdzenia tabeli. Do treningu i oceny użyjemy dłuższej historii z chronologicznym podziałem. Próg pokrycia wejść i próg prawdopodobieństwa dla powiadomień ustalimy na danych walidacyjnych.
+W tabeli mamy 32 bloki, w tym 18 bloków klasy 0 i 14 bloków G1+. Każdy blok ma etykietę. W najsłabiej pokrytych blokach było 137 ważnych minut Bz i 112 ważnych minut plazmy z 180 możliwych. Po odczycie Parquet porównano cechy, liczniki i etykiety wszystkich 32 wierszy z plikami źródłowymi. Testy obejmują granice okien, duplikaty, braki i wartości na granicy progu G1+. Ten wycinek służy do sprawdzenia tabeli. Do treningu i oceny użyjemy dłuższej historii z chronologicznym podziałem. Próg pokrycia wejść i próg prawdopodobieństwa dla powiadomień ustalimy na danych walidacyjnych.
+
+Źródło Kp to zbiór Matzki i współautorów z 2021 r. oraz towarzysząca publikacja opisująca wyznaczanie indeksu. [Zbiór GFZ](https://doi.org/10.5880/Kp.0001) · [Publikacja](https://doi.org/10.1029/2020SW002641)
+
+## Uruchomienie lokalne
+
+Z katalogu głównego repozytorium, w środowisku z Pythonem 3.12 i Javą 17, uruchom poniższe polecenia. Na Windowsie można użyć WSL lub lokalnego kontenera Linux. Zapis Parquet zweryfikowano w kontenerze, ponieważ Hadoop uruchomiony bezpośrednio w Windows wymaga dodatkowych bibliotek.
+
+```sh
+python -m pip install -r ml/training/requirements-kp.txt
+python -m ml.training.build_kp_table
+python -m unittest ml.tests.test_kp_table
+```
+
+Polecenie weryfikuje sumy SHA-256 z [manifestu źródeł](../../ml/training/kp_may_2024.json), pobiera brakujące pliki do `data/raw/kp-may-2024/` i zapisuje wynik w `data/processed/kp-may-2024/`. Dane są ignorowane przez Git. Jeśli katalog wynikowy już istnieje, podaj nową ścieżkę przez `--output`.
+
+- `training.parquet/` zawiera tabelę, którą można odczytać w PySpark przez `spark.read.parquet(...)`.
+- `provenance.json` zawiera wersję schematu i Spark, zakres UTC, wersje źródeł, sumy SHA-256, warunki użycia, czas zapisu w lokalnej pamięci podręcznej oraz statystyki braków i duplikatów. Zakres wejściowy kończy się 12 maja o 21:00 UTC, kiedy zaczyna się ostatni prognozowany blok.

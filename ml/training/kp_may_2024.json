@@ -1,0 +1,61 @@
+{
+  "forecast_start_utc": "2024-05-09T00:00:00Z",
+  "forecast_end_utc": "2024-05-13T00:00:00Z",
+  "inputs": [
+    {
+      "product": "m1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/MAG/m1m/2024/05/oe_m1m_dscovr_s20240508000000_e20240508235959_p20240509021546_pub.nc.gz",
+      "sha256": "14f7b65201148cc0aa9434f57d3af1c39d1ec628997bb000ce4ada34b77cfd6e"
+    },
+    {
+      "product": "m1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/MAG/m1m/2024/05/oe_m1m_dscovr_s20240509000000_e20240509235959_p20240511021629_pub.nc.gz",
+      "sha256": "2c54a225d57c1b5096f44544a7c81f15788707bc9baff442b8f6be2d8adf6e8e"
+    },
+    {
+      "product": "m1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/MAG/m1m/2024/05/oe_m1m_dscovr_s20240510000000_e20240510235959_p20240511034031_pub.nc.gz",
+      "sha256": "9adfcb42c297cfc0e558921609b8761bd4d62c19a4400dac0666a4b6d986371a"
+    },
+    {
+      "product": "m1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/MAG/m1m/2024/05/oe_m1m_dscovr_s20240511000000_e20240511235959_p20240512021629_pub.nc.gz",
+      "sha256": "598e271fffeaa44460ba9e5866b8dc7816b964fc125c1fb3570c864d2e343fdc"
+    },
+    {
+      "product": "m1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/MAG/m1m/2024/05/oe_m1m_dscovr_s20240512000000_e20240512235959_p20240513021624_pub.nc.gz",
+      "sha256": "ba6852948ccbecb279c01f585a2d4b23a873ea4f81e000d6755489cb183190ff"
+    },
+    {
+      "product": "f1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/FC/f1m/2024/05/oe_f1m_dscovr_s20240508000000_e20240508235959_p20240509022123_pub.nc.gz",
+      "sha256": "27b6d060892cde4f95029d5024676073c211fcdea775035dc72c0d59a68d8591"
+    },
+    {
+      "product": "f1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/FC/f1m/2024/05/oe_f1m_dscovr_s20240509000000_e20240509235959_p20240511022214_pub.nc.gz",
+      "sha256": "58494737368dabbe957d57e5fcaea4e85142b477ec3c2b4e53cc0d2bf7301c38"
+    },
+    {
+      "product": "f1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/FC/f1m/2024/05/oe_f1m_dscovr_s20240510000000_e20240510235959_p20240511034609_pub.nc.gz",
+      "sha256": "006f92666e0465c5d2cbfb7eb5db7c6b73a6df8f755999e68bb64ae6f92c2748"
+    },
+    {
+      "product": "f1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/FC/f1m/2024/05/oe_f1m_dscovr_s20240511000000_e20240511235959_p20240512022214_pub.nc.gz",
+      "sha256": "9a241622f860a5b0c57a99f0e9fa89439ee71952d7030f0e630f1d8d9d5f28be"
+    },
+    {
+      "product": "f1m",
+      "url": "https://archive.data.noaa.gov/satellite-spaceweather/DSCOVR/DSCOVR/FC/f1m/2024/05/oe_f1m_dscovr_s20240512000000_e20240512235959_p20240513022209_pub.nc.gz",
+      "sha256": "5df37414060c027907a1db90b4a62b1521e0ab084fb712114e0234281959b803"
+    },
+    {
+      "product": "kp_def",
+      "url": "https://datapub.gfz.de/download/10.5880.Kp.0001/Kp_definitive/Kp_def2024.wdc",
+      "sha256": "c775a357ed8c61b6bda674f33dc280728aad7f3db530edd852fe1ac55175e375"
+    }
+  ]
+}

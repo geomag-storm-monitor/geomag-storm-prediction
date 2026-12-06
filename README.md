@@ -9,7 +9,7 @@ A project for analyzing solar wind data and forecasting geomagnetic disturbances
 
 The planned stack includes Python, PySpark, Spark MLlib, Kafka, Parquet, FastAPI, PostgreSQL, React, TypeScript, and Docker Compose. Integration details and versions remain to be determined.
 
-The planned classifier estimates the probability of G1+ for the upcoming three-hour UTC block using definitive GFZ Kp labels. See the [data plan](docs/data/kp-data-sources.md) for sources, time alignment, and the first training table.
+The planned classifier estimates the probability of G1+ for the upcoming three-hour UTC block using definitive GFZ Kp labels. The historical Spark job builds the first training table from NOAA DSCOVR measurements and GFZ labels. [Data sources and local run instructions](docs/data/kp-data-sources.md)
 
 The [Big Data project requirements](docs/wymagania-projektu.md) map the research hypotheses, development tools, Spark cluster training, and streaming demonstration to the deliverables for assessment.
 

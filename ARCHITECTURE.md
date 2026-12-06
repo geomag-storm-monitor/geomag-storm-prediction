@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The repository currently contains a skeleton; the components below are planned, not implemented.
+The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The historical Spark job builds the first Kp training table from NOAA DSCOVR and GFZ inputs. Model training and live processing are planned. [Kp table and local run instructions](docs/data/kp-data-sources.md)
 
 ## Data flow
 
