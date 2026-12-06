@@ -59,3 +59,5 @@ Polecenie weryfikuje sumy SHA-256 z [manifestu źródeł](../../ml/training/kp_m
 
 - `training.parquet/` zawiera tabelę, którą można odczytać w PySpark przez `spark.read.parquet(...)`.
 - `provenance.json` zawiera wersję schematu i Spark, zakres UTC, wersje źródeł, sumy SHA-256, warunki użycia, czas zapisu w lokalnej pamięci podręcznej oraz statystyki braków i duplikatów. Zakres wejściowy kończy się 12 maja o 21:00 UTC, kiedy zaczyna się ostatni prognozowany blok.
+
+Podział wieloletniej historii i analiza części treningowej są opisane w [dokumentacji danych do oceny](kp-evaluation-data.md).

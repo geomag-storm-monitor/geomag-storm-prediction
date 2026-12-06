@@ -2,7 +2,6 @@
 
 import gzip
 import hashlib
-import math
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -66,42 +65,41 @@ def read_dscovr(path, product, start, end):
         times = time_variable[:]
         if np.ma.getmaskarray(times).any() or (times % 60_000 != 0).any():
             raise ValueError(f"Missing or non-minute timestamp in {path}")
-        flags = {name: dataset[name][:] for name in QUALITY_EXPECTATIONS}
+        in_window = (times >= start.timestamp() * 1000) & (times < end.timestamp() * 1000)
+        times = times[in_window]
+        quality = np.ones(len(times), dtype=bool)
+        for name, expected in QUALITY_EXPECTATIONS.items():
+            quality &= np.ma.filled(dataset[name][:][in_window] == expected, False)
         values = {}
         for field, (variable, units) in fields.items():
             if dataset[variable].units != units:
                 raise ValueError(f"Unexpected units for {variable} in {path}")
             # netCDF4 masks product fill, missing, and out-of-range values.
-            values[field] = dataset[variable][:]
+            series = dataset[variable][:][in_window]
+            accepted = quality & ~np.ma.getmaskarray(series) & np.isfinite(series.data)
+            samples = np.full(len(times), None, dtype=object)
+            samples[accepted] = series.data[accepted]
+            values[field] = samples.tolist()
         metadata = {
             "product_version": dataset.algorithmVersion,
             "product_id": dataset.id,
             "usage": dataset.license,
             "coverage_start_utc": dataset.time_coverage_start,
             "coverage_end_utc": dataset.time_coverage_end,
-            "source_records": len(times),
+            "source_records": len(time_variable),
         }
 
-    records = []
-    for index, milliseconds in enumerate(times):
-        when = EPOCH + timedelta(milliseconds=int(milliseconds))
-        if not start <= when < end:
-            continue
-        valid = all(
-            not np.ma.is_masked(flags[name][index]) and flags[name][index] == expected
-            for name, expected in QUALITY_EXPECTATIONS.items()
-        )
-        record = {"measurement_time_utc": when.isoformat(), "received_at_utc": None}
-        for field, series in values.items():
-            sample = series[index]
-            record[field] = (
-                float(sample) if valid and not np.ma.is_masked(sample) and math.isfinite(sample)
-                else None
-            )
-        records.append(record)
+    records = [
+        {
+            "measurement_time_utc": (EPOCH + timedelta(milliseconds=int(milliseconds))).isoformat(),
+            "received_at_utc": None,
+            **{field: series[index] for field, series in values.items()},
+        }
+        for index, milliseconds in enumerate(times)
+    ]
     metadata["in_window_records"] = len(records)
     metadata["invalid_values_in_window"] = {
-        field: sum(row[field] is None for row in records) for field in fields
+        field: samples.count(None) for field, samples in values.items()
     }
     return records, metadata
 

@@ -1,8 +1,10 @@
 """Build a historical, measurement-time-aligned Kp training table with Spark."""
 
 import argparse
+import gzip
 import json
 from datetime import UTC, datetime
+from itertools import batched
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -36,31 +38,40 @@ def write_json_lines(stream, records):
 
 def extract_inputs(manifest, cache, work, start, end):
     provenance = []
-    seen_minutes = {"m1m": set(), "f1m": set()}
+    # Keep one byte per expected minute instead of retaining millions of ISO strings.
+    minutes = int((end - start).total_seconds()) // 60
+    seen_minutes = {"m1m": bytearray(minutes), "f1m": bytearray(minutes)}
     duplicates = {"m1m": 0, "f1m": 0}
+    measurement_start = start - BLOCK
     cache.mkdir(parents=True, exist_ok=True)
-    with (
-        (work / "measurements.jsonl").open("w", encoding="utf-8") as measurements,
-        (work / "labels.jsonl").open("w", encoding="utf-8") as labels,
-    ):
-        for entry in manifest["inputs"]:
-            path = source_file(entry, cache)
-            product = entry["product"]
-            if product == "kp_def":
-                records, metadata = read_gfz_wdc(path, start, end)
-                write_json_lines(labels, records)
-            else:
-                records, metadata = read_dscovr(path, product, start - BLOCK, end - BLOCK)
-                write_json_lines(measurements, records)
-                for record in records:
-                    minute = record["measurement_time_utc"]
-                    duplicates[product] += int(minute in seen_minutes[product])
-                    seen_minutes[product].add(minute)
-            stat = path.stat()
-            provenance.append({
-                **entry, **metadata, "filename": path.name, "bytes": stat.st_size,
-                "cached_at_utc": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
-            })
+    measurements_dir = work / "measurements"
+    measurements_dir.mkdir()
+    with (work / "labels.jsonl").open("w", encoding="utf-8") as labels:
+        for i, batch in enumerate(batched(manifest["inputs"], 100)):
+            part = measurements_dir / f"part-{i:04d}.jsonl.gz"
+            with gzip.open(part, "wt", encoding="utf-8", compresslevel=1) as measurements:
+                for entry in batch:
+                    path = source_file(entry, cache)
+                    product = entry["product"]
+                    if product == "kp_def":
+                        records, metadata = read_gfz_wdc(path, start, end)
+                        write_json_lines(labels, records)
+                    else:
+                        records, metadata = read_dscovr(path, product, measurement_start, end - BLOCK)
+                        write_json_lines(measurements, records)
+                        seen = seen_minutes[product]
+                        for record in records:
+                            when = datetime.fromisoformat(record["measurement_time_utc"])
+                            minute = int((when - measurement_start).total_seconds()) // 60
+                            duplicates[product] += seen[minute]
+                            seen[minute] = 1
+                    stat = path.stat()
+                    provenance.append({
+                        **entry, **metadata, "filename": path.name, "bytes": stat.st_size,
+                        "cached_at_utc": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
+                    })
+            if (i + 1) % 10 == 0:
+                print(f"Extracted {len(provenance)} input files", flush=True)
     return provenance, duplicates
 
 
@@ -99,7 +110,7 @@ def quality_summary(table):
         F.count_if(F.col("label_g1_plus").isNull()).alias("missing_labels"),
         *[
             aggregate(count).alias(f"{count}_{suffix}")
-            for _, count in MINUTE_VALUES.values()
+                for _, count in MINUTE_VALUES.values()
             for suffix, aggregate in (("min", F.min), ("total", F.sum))
         ],
         *[
@@ -118,7 +129,7 @@ def build(spark, manifest, cache, output):
         work = Path(temp)
         inputs, duplicates = extract_inputs(manifest, cache, work, start, end)
         measurements = spark.read.schema(MEASUREMENT_SCHEMA).json(
-            (work / "measurements.jsonl").as_uri()
+            (work / "measurements").as_uri()
         )
         labels = spark.read.schema(LABEL_SCHEMA).json((work / "labels.jsonl").as_uri())
         table = assemble_table(spark, measurements, labels, start, end).cache()

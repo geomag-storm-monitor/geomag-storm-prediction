@@ -1,0 +1,14 @@
+{
+  "forecast_start_utc": "2018-01-01T00:00:00Z",
+  "validation_start_utc": "2023-01-01T00:00:00Z",
+  "test_start_utc": "2025-01-01T00:00:00Z",
+  "forecast_end_utc": "2026-01-01T00:00:00Z",
+  "boundary_gap_hours": 24,
+  "exclusions": [
+    {
+      "start_utc": "2024-05-09T00:00:00Z",
+      "end_utc": "2024-05-13T00:00:00Z",
+      "reason": "previously inspected pipeline pilot"
+    }
+  ]
+}
