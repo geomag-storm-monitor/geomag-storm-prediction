@@ -8,6 +8,8 @@ SCHEMA_VERSION = "kp-training-v1"
 BLOCK_HOURS = 3
 BLOCK = timedelta(hours=BLOCK_HOURS)
 G1_KP_THIRDS = 14
+MODEL_FEATURE_VERSION = "kp-features-v2"
+BZ_FEATURES = ("bz_min_nt", "bz_negative_minutes", "bz_recent_60_mean_nt", "bz_recent_60_minutes")
 MINUTE_VALUES = {
     "bz_gsm_nt": ("bz_gsm_mean_nt", "bz_minutes"),
     "speed_km_s": ("speed_mean_km_s", "speed_minutes"),

@@ -6,6 +6,7 @@ from pyspark.sql import SparkSession
 
 from ml.training.build_kp_table import assemble_table, forecast_bounds
 from ml.training.kp_sources import wdc_kp_thirds
+from packages.features.src.kp import summarize_bz
 
 
 class SourceContractTest(unittest.TestCase):
@@ -38,6 +39,24 @@ class SparkTrainingTableTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.spark.stop()
+
+    def test_extended_bz_features_observe_exclusive_end_and_recent_hour(self):
+        observations = self.spark.sql("""
+            SELECT * FROM VALUES
+                (TIMESTAMP '2024-05-08 21:00:00', -7D),
+                (TIMESTAMP '2024-05-08 22:59:00', -5D),
+                (TIMESTAMP '2024-05-08 23:00:00',  3D),
+                (TIMESTAMP '2024-05-08 23:59:00', -1D),
+                (TIMESTAMP '2024-05-08 23:59:00', -1D),
+                (TIMESTAMP '2024-05-09 00:00:00', -9D)
+            AS inputs(measurement_time_utc, bz_gsm_nt)
+        """)
+        previous, following = summarize_bz(observations).orderBy("forecast_time_utc").collect()
+        self.assertEqual((previous.bz_min_nt, previous.bz_negative_minutes), (-7.0, 3))
+        self.assertEqual((previous.bz_recent_60_mean_nt, previous.bz_recent_60_minutes), (1.0, 2))
+        self.assertEqual(previous.bz_verified_minutes, 4)
+        self.assertEqual(following.bz_min_nt, -9.0)
+        self.assertIsNone(following.bz_recent_60_mean_nt)
 
     def test_boundaries_duplicates_and_missing_values(self):
         measurements = self.spark.sql("""
