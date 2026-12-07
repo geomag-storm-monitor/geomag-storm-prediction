@@ -54,6 +54,8 @@ Model przekroczył ustalony limit 8 fałszywych bloków alarmowych na 30 dni. `k
 
 Zapisane prognozy zweryfikowano względem progu, statusu braków oraz zliczeń bloków i epizodów. Lokalny wykres precyzji i czułości oraz kalibracji zapisano jako `data/processed/kp-model-v1-test/kp_model_diagnostics.png`.
 
+[Notatnik demonstracyjny](../../ml/notebooks/kp_model_evaluation.ipynb) odczytuje zapisane wyniki wyboru i testu. Pokazuje porównanie kandydatów, kryteria alarmu, macierz pomyłek z osobną kolumną dla bloków bez prognozy oraz wykresy precyzja–czułość i kalibracji.
+
 ## Odtworzenie
 
 Po zbudowaniu ośmioletniej tabeli i podziału, z katalogu głównego repozytorium i w środowisku Spark, uruchom polecenia poniżej. Do lokalnego uruchomienia wystarczy Linux lub kontener z Pythonem 3.12 i Javą 17.
@@ -67,3 +69,10 @@ python -m ml.evaluation.evaluate_kp_model
 Trening korzysta z konfiguracji mastera podanej przez Spark. W lokalnym klastrze z dwoma executorami można ustawić `PYSPARK_SUBMIT_ARGS='--master local-cluster[2,1,1024] --executor-memory 768m --driver-memory 1g pyspark-shell'`. Katalog roboczy dystrybucji Spark i dane muszą być dostępne dla procesów executora. [Regresja logistyczna w Spark 4.0.5](https://spark.apache.org/docs/4.0.5/api/python/reference/api/pyspark.ml.classification.LogisticRegression.html) · [GBT w Spark 4.0.5](https://spark.apache.org/docs/4.0.5/api/scala/org/apache/spark/ml/classification/GBTClassifier.html)
 
 `models/kp-g1-v1/pipeline/` zawiera pipeline Spark ML. `selection.json` w tym katalogu rejestruje reguły oceny, źródła, kolejność cech, metryki porównania, parametry modelu i próg. `data/processed/kp-model-v1-test/` zawiera osobny raport oraz prognozy w Parquet. W przypadku braku prognozy prawdopodobieństwo oraz pole alarmu pozostają puste, a status informuje o braku danych. Dane, modele i wyniki są przechowywane lokalnie.
+
+Gdy zapisane wyniki są dostępne, uruchom notatnik demonstracyjny poleceniami poniżej z katalogu głównego repozytorium. Do wyświetlenia wyników wystarczą zależności notatnika.
+
+```sh
+python -m pip install -r ml/notebooks/requirements-kp-eda.txt
+jupyter notebook ml/notebooks/kp_model_evaluation.ipynb
+```
