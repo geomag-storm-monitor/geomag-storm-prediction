@@ -1,0 +1,53 @@
+# Run the project with Docker
+
+The container runs the historical ML flow and Jupyter. It uses Python 3.12, Java 17, and the pinned dependencies from `ml/training/requirements-kp.txt` and `ml/notebooks/requirements-kp-eda.txt`. The streaming, API, and dashboard applications under `apps/` are not implemented yet, so they have no containers.
+
+## Start
+
+Start Docker Desktop, then run this PowerShell command from the repository root.
+
+```powershell
+docker compose -f infrastructure/compose/compose.ml.yaml up --build
+```
+
+The `pipeline` service downloads the inputs, builds the table and splits, trains and evaluates `kp-g1-v1`, compares the `v2` candidates, and executes the four notebooks. The `jupyter` service starts after it succeeds. Open the `http://127.0.0.1:8888/tree?token=...` address from the log. The port is published only on this computer. Press `Ctrl+C` to stop.
+
+The first run downloads about 268 MB from `archive.data.noaa.gov` and `datapub.gfz.de`. Later runs skip every step whose output already exists.
+
+Executed notebooks are saved in `data/processed/notebooks/`. Work on those copies; saving outputs into `ml/notebooks/` would change tracked files. The next run replaces the copies.
+
+## Options
+
+Open Jupyter without running the pipeline:
+
+```powershell
+docker compose -f infrastructure/compose/compose.ml.yaml up --no-deps jupyter
+```
+
+Give Spark more memory than the default `3g` if a step fails with `OutOfMemoryError`:
+
+```powershell
+$env:SPARK_DRIVER_MEMORY = "5g"
+```
+
+## Files and reruns
+
+The repository is mounted at `/work`. Downloads, tables, and models are written to `data/` and `models/` on this computer and are ignored by Git. Removing containers or images keeps them.
+
+To repeat a step, delete its output and the outputs of the steps after it:
+
+| Step | Output |
+|---|---|
+| Download | `data/raw/kp-history/manifest.json` |
+| Table | `data/processed/kp-history/` |
+| Splits | `data/processed/kp-evaluation/` |
+| Bz features | `data/processed/kp-bz-features/` |
+| Training | `models/kp-g1-v1/` |
+| Test | `data/processed/kp-model-v1-test/` |
+| `v2` comparison | `data/processed/kp-model-v2-validation/` |
+
+Deleting the manifest removes the pinned input versions; a new download may select newer NOAA files.
+
+## Differences from the documented results
+
+Spark runs in local mode here, not on the two-executor cluster described in `docs/data/kp-classifier.md`, so small numeric differences are possible.

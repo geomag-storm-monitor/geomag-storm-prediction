@@ -1,0 +1,46 @@
+name: geomag-storm-prediction-ml
+
+x-ml: &ml
+  build:
+    context: ../..
+    dockerfile: infrastructure/docker/ml.Dockerfile
+  volumes:
+    - ../..:/work
+
+services:
+  # One-off job for the whole historical ML flow. A step is skipped when its output
+  # already exists; the notebooks are executed again on every run.
+  pipeline:
+    <<: *ml
+    environment:
+      PYSPARK_SUBMIT_ARGS: "--driver-memory ${SPARK_DRIVER_MEMORY:-3g} pyspark-shell"
+    command:
+      - sh
+      - -ec
+      - |
+        echo '== 1/8 download NOAA and GFZ inputs'
+        test -f data/raw/kp-history/manifest.json || python -m ml.training.fetch_kp_history
+        echo '== 2/8 build the feature table'
+        test -d data/processed/kp-history || python -m ml.training.build_kp_table --manifest data/raw/kp-history/manifest.json --cache data/raw/kp-history --output data/processed/kp-history
+        echo '== 3/8 split by time'
+        test -d data/processed/kp-evaluation || python -m ml.evaluation.prepare_kp_splits
+        echo '== 4/8 build Bz features'
+        test -d data/processed/kp-bz-features || python -m ml.training.build_kp_features
+        echo '== 5/8 train and freeze kp-g1-v1'
+        test -d models/kp-g1-v1 || python -m ml.training.train_kp_model
+        echo '== 6/8 evaluate kp-g1-v1'
+        test -d data/processed/kp-model-v1-test || python -m ml.evaluation.evaluate_kp_model
+        echo '== 7/8 compare the v2 candidates'
+        test -f data/processed/kp-model-v2-validation/comparison.json || python -m ml.training.train_kp_model --plan ml/training/kp_model_plan_v2.json --validation-report data/processed/kp-model-v2-validation/comparison.json
+        echo '== 8/8 execute the notebooks'
+        jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=600 --output-dir data/processed/notebooks ml/notebooks/kp_training_eda.ipynb ml/notebooks/kp_model_evaluation.ipynb ml/notebooks/kp_model_analysis.ipynb ml/notebooks/kp_model_validation.ipynb
+
+  # Starts after the pipeline succeeds. The log prints the address with its access token.
+  jupyter:
+    <<: *ml
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+    command: ["jupyter", "notebook", "--ip=0.0.0.0", "--no-browser", "--allow-root"]
+    ports:
+      - "127.0.0.1:8888:8888"

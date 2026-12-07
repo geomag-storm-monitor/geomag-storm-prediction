@@ -1,0 +1,4 @@
+# Send only the dependency lists to the build, never local data or models.
+**
+!ml/training/requirements-kp.txt
+!ml/notebooks/requirements-kp-eda.txt
