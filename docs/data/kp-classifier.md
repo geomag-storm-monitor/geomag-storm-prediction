@@ -56,6 +56,8 @@ Zapisane prognozy zweryfikowano względem progu, statusu braków oraz zliczeń b
 
 [Notatnik demonstracyjny](../../ml/notebooks/kp_model_evaluation.ipynb) odczytuje zapisane wyniki wyboru i testu. Pokazuje porównanie kandydatów, kryteria alarmu, macierz pomyłek z osobną kolumną dla bloków bez prognozy oraz wykresy precyzja–czułość i kalibracji.
 
+[Notatnik analizy jakości](../../ml/notebooks/kp_model_analysis.ipynb) pokazuje wyniki testu w kolejnych miesiącach, częstość G1+ w kolejnych latach, zapisane wyniki dodatkowych eksperymentów i przyczyny słabszych wyników. Poza wynikami wyboru i testu odczytuje `audit.json` oraz `training.parquet`.
+
 ## Eksperyment walidacyjny `kp-g1-v2`
 
 Plan [kp_model_plan_v2.json](../../ml/training/kp_model_plan_v2.json) dodaje GBT z pełnym zestawem cech, maksymalną głębokością 4 i 48 iteracjami. Porównanie korzysta z tych samych dwóch prób walidacyjnych z lat 2023 i 2024 oraz tej samej reguły wyboru według AP co eksperyment `v1`. Rok 2025 wykorzystano wcześniej do testu `v1`. Oznaczenie `v2` identyfikuje plan eksperymentu.
