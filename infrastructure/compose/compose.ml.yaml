@@ -33,7 +33,7 @@ services:
         echo '== 7/8 compare the v2 candidates'
         test -f data/processed/kp-model-v2-validation/comparison.json || python -m ml.training.train_kp_model --plan ml/training/kp_model_plan_v2.json --validation-report data/processed/kp-model-v2-validation/comparison.json
         echo '== 8/8 execute the notebooks'
-        jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=600 --output-dir data/processed/notebooks ml/notebooks/kp_training_eda.ipynb ml/notebooks/kp_model_evaluation.ipynb ml/notebooks/kp_model_validation.ipynb
+        jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=600 --output-dir data/processed/notebooks ml/notebooks/kp_training_eda.ipynb ml/notebooks/kp_model_evaluation.ipynb ml/notebooks/kp_model_analysis.ipynb ml/notebooks/kp_model_validation.ipynb
 
   # Starts after the pipeline succeeds. The log prints the address with its access token.
   jupyter:

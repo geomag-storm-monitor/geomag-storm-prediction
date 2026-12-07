@@ -10,7 +10,7 @@ Start Docker Desktop, then run this PowerShell command from the repository root.
 docker compose -f infrastructure/compose/compose.ml.yaml up --build
 ```
 
-The `pipeline` service downloads the inputs, builds the table and splits, trains and evaluates `kp-g1-v1`, compares the `v2` candidates, and executes the three notebooks. The `jupyter` service starts after it succeeds. Open the `http://127.0.0.1:8888/tree?token=...` address from the log. The port is published only on this computer. Press `Ctrl+C` to stop.
+The `pipeline` service downloads the inputs, builds the table and splits, trains and evaluates `kp-g1-v1`, compares the `v2` candidates, and executes the four notebooks. The `jupyter` service starts after it succeeds. Open the `http://127.0.0.1:8888/tree?token=...` address from the log. The port is published only on this computer. Press `Ctrl+C` to stop.
 
 The first run downloads about 268 MB from `archive.data.noaa.gov` and `datapub.gfz.de`. Later runs skip every step whose output already exists.
 
