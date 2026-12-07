@@ -56,6 +56,26 @@ Zapisane prognozy zweryfikowano względem progu, statusu braków oraz zliczeń b
 
 [Notatnik demonstracyjny](../../ml/notebooks/kp_model_evaluation.ipynb) odczytuje zapisane wyniki wyboru i testu. Pokazuje porównanie kandydatów, kryteria alarmu, macierz pomyłek z osobną kolumną dla bloków bez prognozy oraz wykresy precyzja–czułość i kalibracji.
 
+## Eksperyment walidacyjny `kp-g1-v2`
+
+Plan [kp_model_plan_v2.json](../../ml/training/kp_model_plan_v2.json) dodaje GBT z pełnym zestawem cech, maksymalną głębokością 4 i 48 iteracjami. Porównanie korzysta z tych samych dwóch prób walidacyjnych z lat 2023 i 2024 oraz tej samej reguły wyboru według AP co eksperyment `v1`. Rok 2025 wykorzystano wcześniej do testu `v1`. Oznaczenie `v2` identyfikuje plan eksperymentu.
+
+```sh
+python -m ml.training.train_kp_model --plan ml/training/kp_model_plan_v2.json --validation-report data/processed/kp-model-v2-validation/comparison.json
+```
+
+Tryb `--validation-report` zapisuje AP obu prób, średnie AP każdego kandydata i wybór według reguły walidacyjnej. Kończy działanie po zapisaniu raportu, przed dopasowaniem końcowego modelu i doborem progu alarmu.
+
+[Notatnik walidacji](../../ml/notebooks/kp_model_validation.ipynb) odczytuje `comparison.json` i pokazuje ranking kandydatów oraz wyniki obu prób. Po zainstalowaniu zależności z `ml/notebooks/requirements-kp-eda.txt` otwórz go poleceniem `jupyter notebook ml/notebooks/kp_model_validation.ipynb` uruchomionym z katalogu głównego repozytorium.
+
+W lokalnym porównaniu 13 konfiguracji (Spark 4.0.5, `local[2]`) GBT 4/48 poprawił wynik względem GBT 3/24 w obu próbach. Wybrana pozostała regresja logistyczna. Na Windowsie do tego uruchomienia pliki Parquet wczytano przez PyArrow i przekazano do Sparka z czasami UTC.
+
+| Model z pełnym zestawem cech | AP 2023 | AP 2024 | Średnie AP |
+|---|---:|---:|---:|
+| Regresja logistyczna, L2 = 0,01 | 0,662 | 0,796 | 0,729 |
+| GBT 4/48 | 0,609 | 0,725 | 0,667 |
+| GBT 3/24 | 0,594 | 0,687 | 0,641 |
+
 ## Odtworzenie
 
 Po zbudowaniu ośmioletniej tabeli i podziału, z katalogu głównego repozytorium i w środowisku Spark, uruchom polecenia poniżej. Do lokalnego uruchomienia wystarczy Linux lub kontener z Pythonem 3.12 i Javą 17.

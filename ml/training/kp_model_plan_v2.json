@@ -1,0 +1,18 @@
+{
+  "version": "kp-g1-v2",
+  "rolling_cut_utc": "2024-01-01T00:00:00Z",
+  "rolling_gap_hours": 24,
+  "simpler_model_average_precision_tolerance": 0.01,
+  "simpler_model_fold_tolerance": 0.02,
+  "minimum_bz_minutes_options": [1, 60, 120, 150],
+  "minimum_recent_bz_minutes": 1,
+  "acceptance": {
+    "max_false_alert_blocks_per_30_days": 10,
+    "min_episode_recall": 0.4,
+    "min_onset_recall": 0.25,
+    "min_forecast_coverage": 0.6
+  },
+  "extra_gbt_candidates": [
+    {"features": "full", "maxDepth": 4, "maxIter": 48}
+  ]
+}

@@ -124,7 +124,10 @@ def rolling_folds(train, validation, admit, plan):
 
 def tune(folds, plan):
     comparison = []
-    for candidate in CANDIDATES:
+    extra_candidates = [
+        {**candidate, "family": "gbt"} for candidate in plan.get("extra_gbt_candidates", [])
+    ]
+    for candidate in [*CANDIDATES, *extra_candidates]:
         started = time.monotonic()
         scores = []
         for train, validation in folds:
@@ -192,6 +195,19 @@ def train_and_freeze(spark, args):
     admit = scoreable(plan["minimum_recent_bz_minutes"])
     folds = rolling_folds(train, validation, admit, plan)
     selected, comparison = tune(folds, plan)
+    if args.validation_report:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        write_json(args.output, {
+            "experiment_version": plan["version"],
+            "spark_version": spark.version,
+            "spark_master": spark.sparkContext.master,
+            "inputs": inputs,
+            "plan": plan,
+            "split_boundaries": audit,
+            "candidate": selected,
+            "rolling_candidates": comparison,
+        })
+        return
     baselines = []
     for fit_data, eval_data in folds:
         prevalence = fit_data.agg(F.avg(LABEL)).first()[0]
@@ -238,9 +254,12 @@ def main():
     parser.add_argument("--splits", type=Path, default=Path("data/processed/kp-evaluation"))
     parser.add_argument("--bz-data", type=Path, default=Path("data/processed/kp-bz-features"))
     parser.add_argument("--plan", type=Path, default=Path(__file__).with_name("kp_model_plan.json"))
-    parser.add_argument("--output", type=Path, default=Path("models/kp-g1-v1"))
+    destination = parser.add_mutually_exclusive_group()
+    destination.add_argument("--output", type=Path, default=Path("models/kp-g1-v1"))
+    destination.add_argument("--validation-report", type=Path, metavar="PATH",
+                             help="Write the rolling comparison to JSON without fitting a final model.")
     args = parser.parse_args()
-    args.output = args.output.resolve()
+    args.output = (args.validation_report or args.output).resolve()
     args.splits = args.splits.resolve()
     args.bz_data = args.bz_data.resolve()
     spark = spark_session("Train and select Kp model")
