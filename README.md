@@ -15,6 +15,14 @@ The [Big Data project requirements](docs/wymagania-projektu.md) map the research
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned components, data flow, and open decisions, and [SECURITY.md](SECURITY.md) for security guidance.
 
+## Run
+
+With Docker Desktop started, run the historical ML flow and open Jupyter from the repository root. [Details and options](infrastructure/docker/README.md)
+
+```powershell
+docker compose -f infrastructure/compose/compose.ml.yaml up --build
+```
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for issue, branch, commit, and pull request conventions. GitHub issue and pull request templates are available in `.github/`.
