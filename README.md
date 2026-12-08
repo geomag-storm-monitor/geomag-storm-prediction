@@ -23,7 +23,7 @@ With Docker Desktop started, run the historical ML flow and open Jupyter from th
 docker compose -f infrastructure/compose/compose.ml.yaml up --build
 ```
 
-Start the local Kafka broker and the NOAA collector. [Log, test, and stop commands](infrastructure/compose/README.md)
+Start the local Kafka broker, PostgreSQL, and the NOAA collector. Create the password file first, as described with the [log, test, and stop commands](infrastructure/compose/README.md).
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml up -d --wait

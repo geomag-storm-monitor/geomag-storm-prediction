@@ -35,7 +35,7 @@ The exact sink and consumer implementation remains to be designed and verified. 
 - **Dashboard** (`apps/dashboard`): React and TypeScript interface for time-series data, status, alerts, and simulation controls. The [local UI demo](apps/dashboard/README.md) runs on synthetic scenarios.
 - **Machine learning** (`ml`): exploratory analysis, Spark MLlib training, and evaluation using historical data.
 - **Shared packages** (`packages`): data contracts and feature definitions used across components. Shared code alone does not guarantee identical batch and streaming behavior; parity must be tested.
-- **Infrastructure** (`infrastructure`): container images, the ML Compose environment, and a [local Compose configuration](infrastructure/compose/README.md) that runs one Kafka broker with a persistent volume and the NOAA collector. Additional services will be added as their integrations are implemented.
+- **Infrastructure** (`infrastructure`): container images, the ML Compose environment, and a [local Compose configuration](infrastructure/compose/README.md) that runs one Kafka broker with a persistent volume, the NOAA collector, and PostgreSQL, which nothing uses yet. Additional services will be added as their integrations are implemented.
 
 ## Data and reliability principles
 

@@ -60,5 +60,24 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  postgres:
+    image: postgres:18.7
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: "geomag"
+      POSTGRES_DB: "geomag"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Copy infrastructure/compose/.env.example to .env first}"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "geomag", "-d", "geomag"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
 volumes:
   kafka-data:
+  postgres-data:
