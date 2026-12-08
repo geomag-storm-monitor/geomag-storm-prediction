@@ -1,16 +1,12 @@
-import { Chart } from '../components/Chart'
+import { MeasurementCards } from '../components/MeasurementCards'
 import { ForecastTable } from '../components/ForecastTable'
-import { Icon, type IconName } from '../components/Icon'
+import { Icon } from '../components/Icon'
 import { Panel } from '../components/Panel'
 import { Status } from '../components/Status'
 import { Time } from '../components/Time'
 import type { DashboardSnapshot } from '../data/dashboardAdapter'
-import { metricKeys, metrics } from '../data/metrics'
-import { blockMinutes, currentForecast, forecastStatus, metricValue, readingsInWindow, readingStatus } from '../data/selectors'
-import type { Metric } from '../data/types'
-import { measurement, percent, timeRange } from '../lib/format'
-
-const metricIcons: Record<Metric, IconName> = { bz: 'bolt', speed: 'speed', density: 'density' }
+import { blockMinutes, currentForecast, forecastStatus, readingsInWindow, readingStatus } from '../data/selectors'
+import { percent, timeRange } from '../lib/format'
 
 function ProbabilityScale({ probability, threshold }: { probability: number; threshold: number }) {
   return (
@@ -89,28 +85,7 @@ export function Overview({ forecasts, mag, plasma, now, latest, interrupted }: D
         </div>
       </Panel>
 
-      {metricKeys.map((metric) => {
-        const kind = metric === 'bz' ? 'mag' : 'plasma'
-        const entry = latest[kind]
-        const sample = entry.measurement
-        const value = metricValue(sample ?? undefined, metric)
-        const definition = metrics[metric]
-        return (
-          <Panel key={metric} title={definition.name} icon={metricIcons[metric]} className="metric-panel" action={<Status text={readingStatus(entry)} />}>
-            <div className="metric-body">
-              <div><strong>{measurement(value, metric)}</strong> <span>[{definition.unit}]</span></div>
-              {sample && <Time minute={sample.minute} seconds />}
-            </div>
-            {sample && (
-              <p className="metric-source muted">
-                {sample.source} · Wiek odczytu {Math.max(0, Math.floor(latest.now - sample.minute))} min
-                {sample.is_simulated && ` · Symulacja ${sample.run_id}`}{value === null && ' · Brak wartości'}
-              </p>
-            )}
-            <Chart samples={recent[kind]} metric={metric} start={start} end={now} gapAfterMinutes={latest.staleAfterMinutes} compact />
-          </Panel>
-        )
-      })}
+      <MeasurementCards latest={latest} series={{ ...recent, now }} />
 
       <Panel title="Ostatnie prognozy" icon="history" className="recent-panel"
         action={<a className="text-link" href="#/historia">Otwórz historię<Icon name="arrow" /></a>}>

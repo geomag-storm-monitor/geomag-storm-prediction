@@ -2,6 +2,7 @@ import type { DashboardSnapshot, ForecastEntry, Reading } from './dashboardAdapt
 import type { Metric } from './types'
 
 export const blockMinutes = 180
+export const measurementStaleMinutes = 10
 
 export function currentForecast(forecasts: ForecastEntry[]) {
   return forecasts.find((record) => record.is_current)

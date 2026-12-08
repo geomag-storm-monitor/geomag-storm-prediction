@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../components/Icon'
 import { Time } from '../components/Time'
 import { useDemoDashboard } from '../data/useDemoDashboard'
 import { resolveForecastBlock } from '../lib/navigation'
+import { ApiDashboard } from '../views/ApiDashboard'
 import { History } from '../views/History'
 import { Measurements } from '../views/Measurements'
 import { Overview } from '../views/Overview'
@@ -26,8 +27,10 @@ function readRoute() {
 
 export default function App() {
   const [route, setRoute] = useState(readRoute)
+  const [mode, setMode] = useState<'demo' | 'api'>('demo')
   const main = useRef<HTMLElement>(null)
-  const { data, scenario, active, finished, changeScenario, togglePlayback, restart } = useDemoDashboard()
+  const demo = mode === 'demo'
+  const { data, scenario, active, finished, changeScenario, togglePlayback, restart } = useDemoDashboard(demo)
   const block = resolveForecastBlock(data.forecasts, route.block)
   const view = views[route.view]
 
@@ -58,21 +61,30 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-title"><Icon name={view.icon} />{view.label}</div>
         <div className="topbar-status">
-          <span className="demo-badge"><i aria-hidden="true" />Dane demo</span>
-          <span className="topbar-clock" title="Czas scenariusza"><Icon name="clock" /><Time minute={data.now} /></span>
+          <label className="select-field">Tryb
+            <select name="mode" value={mode} onChange={(event) => setMode(event.target.value === 'api' ? 'api' : 'demo')}>
+              <option value="demo">Demo</option><option value="api">API</option>
+            </select>
+          </label>
+          {demo && <span className="demo-badge"><i aria-hidden="true" />Dane demo</span>}
+          {demo && <span className="topbar-clock" title="Czas scenariusza"><Icon name="clock" /><Time minute={data.now} /></span>}
         </div>
       </header>
       <main className="workspace" id="main" tabIndex={-1} ref={main}>
         <div className="page-heading">
-          <div><h1>{view.title}</h1><p>{view.description}</p></div>
+          <div><h1>{view.title}</h1><p>{!demo && route.view === 'przeglad' ? 'Ostatnie pomiary wiatru słonecznego.' : view.description}</p></div>
         </div>
-        <DemoControls scenario={scenario} active={active} finished={finished} onScenarioChange={changeScenario}
-          onToggle={togglePlayback} onRestart={restart} />
-        <div className="view" key={`${route.view}:${scenario}:${route.block ?? ''}`}>
-          {route.view === 'przeglad' && <Overview {...data} />}
-          {route.view === 'pomiary' && <Measurements {...data} block={block} requestedBlock={route.block !== null} />}
-          {route.view === 'historia' && <History {...data} block={block} />}
-        </div>
+        {demo ? (
+          <>
+            <DemoControls scenario={scenario} active={active} finished={finished} onScenarioChange={changeScenario}
+              onToggle={togglePlayback} onRestart={restart} />
+            <div className="view" key={`${route.view}:${scenario}:${route.block ?? ''}`}>
+              {route.view === 'przeglad' && <Overview {...data} />}
+              {route.view === 'pomiary' && <Measurements {...data} block={block} requestedBlock={route.block !== null} />}
+              {route.view === 'historia' && <History {...data} block={block} />}
+            </div>
+          </>
+        ) : <ApiDashboard view={route.view} />}
       </main>
     </div>
   )
