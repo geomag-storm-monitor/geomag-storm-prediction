@@ -23,6 +23,12 @@ With Docker Desktop started, run the historical ML flow and open Jupyter from th
 docker compose -f infrastructure/compose/compose.ml.yaml up --build
 ```
 
+Start the local Kafka broker. [Test and stop commands](infrastructure/compose/README.md)
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml up -d --wait
+```
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for issue, branch, commit, and pull request conventions. GitHub issue and pull request templates are available in `.github/`.

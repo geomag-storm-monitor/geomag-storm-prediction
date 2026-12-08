@@ -6,4 +6,4 @@ Do not disclose suspected vulnerabilities, credentials, or sensitive exploit det
 
 ## Handling secrets and data
 
-Do not commit credentials, private data, or sensitive logs. Use environment variables or an appropriate secret manager for real credentials; `.env.example` must contain placeholders only. Treat local Docker Compose configuration as a development setup, not a production security configuration. Restrict access to simulation and administrative operations before exposing services outside a trusted local environment.
+Do not commit credentials, private data, or sensitive logs. Use environment variables or an appropriate secret manager for real credentials; `.env.example` must contain placeholders only. Treat local Docker Compose configuration as a development setup, not a production security configuration. Kafka uses plaintext listeners and publishes its host port only on loopback (`127.0.0.1:9092`). Restrict access to simulation and administrative operations before exposing services outside a trusted local environment.
