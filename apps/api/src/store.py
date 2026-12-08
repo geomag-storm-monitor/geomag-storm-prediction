@@ -3,7 +3,10 @@
 The functions take an open psycopg connection in autocommit mode.
 """
 
+import os
 from pathlib import Path
+
+import psycopg
 
 from packages.contracts.src import messages
 
@@ -21,6 +24,17 @@ INSERT INTO measurements (
 )
 ON CONFLICT (event_id) DO NOTHING
 """
+
+
+def connect(**options):
+    """Open a connection in autocommit mode. psycopg reads PGPASSWORD by itself."""
+    return psycopg.connect(
+        host=os.environ.get("PGHOST", "127.0.0.1"),
+        user=os.environ.get("PGUSER", "geomag"),
+        dbname=os.environ.get("PGDATABASE", "geomag"),
+        autocommit=True,
+        **options,
+    )
 
 
 def create_tables(connection):

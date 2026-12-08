@@ -1,6 +1,6 @@
 # API responses
 
-The format the API and the dashboard agree on. The API is not implemented yet. The [examples](examples/api/) contain illustrative values, not measurements or model outputs.
+The format the API and the dashboard agree on. The [backend](../../apps/api/README.md) serves the measurement paths; `/forecasts` is not implemented yet. The [examples](examples/api/) contain illustrative values, not measurements or model outputs.
 
 ## Common rules
 
