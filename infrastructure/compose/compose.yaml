@@ -81,7 +81,7 @@ services:
   consumer:
     build:
       context: ../..
-      dockerfile: infrastructure/docker/consumer.Dockerfile
+      dockerfile: infrastructure/docker/backend.Dockerfile
     environment:
       # Adresy Kafki i PostgreSQL wewnątrz sieci Dockera.
       KAFKA_BOOTSTRAP_SERVERS: "kafka:19092"
@@ -94,6 +94,31 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/backend.Dockerfile
+    # Wewnątrz kontenera API musi słuchać na 0.0.0.0, dostęp z zewnątrz ogranicza wpis w ports.
+    command: ["python", "-m", "uvicorn", "apps.api.src.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      PGHOST: "postgres"
+      PGUSER: "geomag"
+      PGDATABASE: "geomag"
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Copy infrastructure/compose/.env.example to .env first}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # Zdrowe dopiero, gdy API potrafi odczytać pomiary z bazy.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/measurements/latest', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
     restart: unless-stopped
 
 volumes:

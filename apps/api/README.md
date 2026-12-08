@@ -14,9 +14,9 @@ A repeated `event_id` is ignored, so the first receipt time is kept.
 
 ## HTTP API
 
-`GET /api/v1/measurements` and `GET /api/v1/measurements/latest` follow the [API responses](../../packages/contracts/api.md). Status `503` means that PostgreSQL cannot be reached or the consumer has not created the table yet. Each request opens its own database connection. There is no authentication, so listen only on `127.0.0.1`.
+`GET /api/v1/measurements` and `GET /api/v1/measurements/latest` follow the [API responses](../../packages/contracts/api.md). Status `503` means that PostgreSQL cannot be reached or the consumer has not created the table yet. Each request opens its own database connection. There is no authentication, so it must stay reachable only from this computer.
 
-No container runs the API yet. In a PowerShell window with `PGPASSWORD` set, as below:
+The [local Compose configuration](../../infrastructure/compose/README.md) runs it as the `api` service on port 8000. To run it outside Docker, first stop that service to free the port, then use a PowerShell window with `PGPASSWORD` set, as below:
 
 ```powershell
 .venv\Scripts\python.exe -m uvicorn apps.api.src.app:app --host 127.0.0.1 --port 8000

@@ -1,4 +1,4 @@
-# Local Kafka, collector, consumer, and PostgreSQL
+# Local live services
 
 Start Docker Desktop, then run these PowerShell commands from the repository root.
 
@@ -14,9 +14,9 @@ Every Compose command for this file needs it. Then start the services:
 docker compose -f infrastructure/compose/compose.yaml up -d --wait
 ```
 
-This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The first start builds the collector and consumer images. The containers start again with Docker Desktop until `stop` or `down`.
+This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The `api` service serves the stored measurements. The first start builds the collector and backend images. The containers start again with Docker Desktop until `stop` or `down`.
 
-## Collector and consumer
+## Application services
 
 Rebuild after changing the code, because each image holds a copy of it:
 
@@ -24,7 +24,7 @@ Rebuild after changing the code, because each image holds a copy of it:
 docker compose -f infrastructure/compose/compose.yaml up -d --wait --build
 ```
 
-Follow a log, or stop one service. Use `consumer` instead of `ingestion` for the consumer:
+Follow a log, or stop one service. Use `consumer` or `api` instead of `ingestion` for the others:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml logs -f ingestion
@@ -37,6 +37,10 @@ docker compose -f infrastructure/compose/compose.yaml stop ingestion
 To start only the broker, add `kafka` after `up -d --wait`.
 
 `CERTIFICATE_VERIFY_FAILED` during the build or in the log means that something on the computer or network replaces HTTPS certificates, for example antivirus HTTPS scanning, which containers do not trust. Exclude `pypi.org`, `files.pythonhosted.org`, and `services.swpc.noaa.gov` from that scanning.
+
+## HTTP API
+
+Open <http://127.0.0.1:8000/api/v1/measurements/latest>, or <http://127.0.0.1:8000/docs> to try the parameters. The [paths and responses](../../packages/contracts/api.md) are documented with the contracts. The port is published only on this computer. The service is healthy once it can read the table, which the consumer creates.
 
 ## Kafka
 

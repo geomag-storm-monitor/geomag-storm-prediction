@@ -1,4 +1,4 @@
-# Send only the consumer, its table definition, and the message contract to the build.
+# Send only the backend code, its table definition, and the message contract to the build.
 **
 !apps/api/requirements.txt
 !apps/api/src/*.py
