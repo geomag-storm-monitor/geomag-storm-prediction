@@ -17,6 +17,8 @@ Open the localhost URL printed by Vite.
 
 Run `npm run lint` to check the source and `npm run build` to type-check and create the production bundle in `dist/`. Run `npm run preview` to serve that bundle locally.
 
+Run `npm test` to check the synthetic scenarios, measurement windows and freshness, UTC display, and forecast links.
+
 ## Walk through the demo
 
 The sidebar opens the overview, measurements, and forecast history. Use the scenario selector on any screen to switch between quiet conditions, an alert threshold crossing, missing fresh Bz, and a simulated stream interruption. Playback advances the simulated UTC clock by one minute per second. Restart returns to 12:05 UTC. The interrupted stream resumes at 12:21 UTC in the playback.
