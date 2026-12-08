@@ -53,13 +53,7 @@ def run(consumer, connection):
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    # The password comes from PGPASSWORD, which psycopg reads by itself.
-    with psycopg.connect(
-        host=os.environ.get("PGHOST", "127.0.0.1"),
-        user=os.environ.get("PGUSER", "geomag"),
-        dbname=os.environ.get("PGDATABASE", "geomag"),
-        autocommit=True,
-    ) as connection:
+    with store.connect() as connection:
         store.create_tables(connection)
         consumer = Consumer({
             "bootstrap.servers": os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:9092"),

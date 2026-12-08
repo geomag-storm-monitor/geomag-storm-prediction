@@ -1,6 +1,6 @@
 # Backend
 
-Stores measurements from Kafka in PostgreSQL. The API is not implemented yet.
+Stores measurements from Kafka in PostgreSQL and serves them over HTTP. Forecasts are not handled yet.
 
 | File | Content |
 |---|---|
@@ -8,8 +8,21 @@ Stores measurements from Kafka in PostgreSQL. The API is not implemented yet.
 | [src/store.py](src/store.py) | Creates the table and saves validated `measurement-v1` messages |
 | [src/consumer.py](src/consumer.py) | Reads `solarwind.measurements.v1` and saves each message |
 | [src/queries.py](src/queries.py) | Reads stored measurements back as `measurement-v1` messages |
+| [src/app.py](src/app.py) | HTTP API |
 
 A repeated `event_id` is ignored, so the first receipt time is kept.
+
+## HTTP API
+
+`GET /api/v1/measurements` and `GET /api/v1/measurements/latest` follow the [API responses](../../packages/contracts/api.md). Status `503` means that PostgreSQL cannot be reached or the consumer has not created the table yet. Each request opens its own database connection. There is no authentication, so listen only on `127.0.0.1`.
+
+No container runs the API yet. In a PowerShell window with `PGPASSWORD` set, as below:
+
+```powershell
+.venv\Scripts\python.exe -m uvicorn apps.api.src.app:app --host 127.0.0.1 --port 8000
+```
+
+Then open <http://127.0.0.1:8000/api/v1/measurements/latest>, or <http://127.0.0.1:8000/docs> to try the parameters. Stop it with Ctrl+C.
 
 ## Consumer
 
@@ -33,7 +46,7 @@ Run by hand on 2026-12-08 against the local Compose services:
 From the repository root, with the [local services](../../infrastructure/compose/README.md) running and a virtual environment in `.venv`:
 
 ```powershell
-.venv\Scripts\python.exe -m pip install -r apps/api/requirements.txt
+.venv\Scripts\python.exe -m pip install -r apps/api/requirements-test.txt
 ```
 
 ```powershell
@@ -41,7 +54,7 @@ $env:PGPASSWORD = ((Get-Content infrastructure/compose/.env | Select-String '^PO
 ```
 
 ```powershell
-.venv\Scripts\python.exe -m unittest apps.api.tests.test_store apps.api.tests.test_consumer apps.api.tests.test_queries
+.venv\Scripts\python.exe -m unittest apps.api.tests.test_store apps.api.tests.test_consumer apps.api.tests.test_queries apps.api.tests.test_app
 ```
 
 Without `PGPASSWORD`, the database tests are skipped. They use a separate schema and leave stored measurements unchanged.
