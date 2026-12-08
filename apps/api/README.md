@@ -7,6 +7,7 @@ Stores measurements from Kafka in PostgreSQL. The API is not implemented yet.
 | [src/schema.sql](src/schema.sql) | Table definition |
 | [src/store.py](src/store.py) | Creates the table and saves validated `measurement-v1` messages |
 | [src/consumer.py](src/consumer.py) | Reads `solarwind.measurements.v1` and saves each message |
+| [src/queries.py](src/queries.py) | Reads stored measurements back as `measurement-v1` messages |
 
 A repeated `event_id` is ignored, so the first receipt time is kept.
 
@@ -40,7 +41,7 @@ $env:PGPASSWORD = ((Get-Content infrastructure/compose/.env | Select-String '^PO
 ```
 
 ```powershell
-.venv\Scripts\python.exe -m unittest apps.api.tests.test_store apps.api.tests.test_consumer
+.venv\Scripts\python.exe -m unittest apps.api.tests.test_store apps.api.tests.test_consumer apps.api.tests.test_queries
 ```
 
 Without `PGPASSWORD`, the database tests are skipped. They use a separate schema and leave stored measurements unchanged.
