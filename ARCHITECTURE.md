@@ -43,7 +43,7 @@ Use UTC, explicit units, event provenance, and separate measurement and processi
 
 ## Message contracts
 
-Kafka topics and the versioned measurement and forecast messages are defined in [packages/contracts](packages/contracts/README.md). Alert messages are not defined yet.
+Kafka topics and the versioned measurement and forecast messages are defined in [packages/contracts](packages/contracts/README.md), together with the [API responses](packages/contracts/api.md) for the dashboard. Alert messages are not defined yet.
 
 ## Open decisions
 

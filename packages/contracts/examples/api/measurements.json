@@ -1,0 +1,69 @@
+{
+  "generated_at_utc": "2026-12-08T12:05:00Z",
+  "mag": [
+    {
+      "schema_version": "measurement-v1",
+      "event_id": "SOLAR1:mag:2026-12-08T11:58:00Z:live",
+      "kind": "mag",
+      "measurement_time_utc": "2026-12-08T11:58:00Z",
+      "received_at_utc": "2026-12-08T12:03:00Z",
+      "source": "SOLAR1",
+      "bz_gsm_nt": -0.6,
+      "quality": 0,
+      "is_simulated": false,
+      "run_id": null
+    },
+    {
+      "schema_version": "measurement-v1",
+      "event_id": "SOLAR1:mag:2026-12-08T11:59:00Z:live",
+      "kind": "mag",
+      "measurement_time_utc": "2026-12-08T11:59:00Z",
+      "received_at_utc": "2026-12-08T12:04:00Z",
+      "source": "SOLAR1",
+      "bz_gsm_nt": null,
+      "quality": 0,
+      "is_simulated": false,
+      "run_id": null
+    },
+    {
+      "schema_version": "measurement-v1",
+      "event_id": "SOLAR1:mag:2026-12-08T12:00:00Z:live",
+      "kind": "mag",
+      "measurement_time_utc": "2026-12-08T12:00:00Z",
+      "received_at_utc": "2026-12-08T12:04:00Z",
+      "source": "SOLAR1",
+      "bz_gsm_nt": -1.1,
+      "quality": 0,
+      "is_simulated": false,
+      "run_id": null
+    }
+  ],
+  "plasma": [
+    {
+      "schema_version": "measurement-v1",
+      "event_id": "SOLAR1:plasma:2026-12-08T11:49:00Z:live",
+      "kind": "plasma",
+      "measurement_time_utc": "2026-12-08T11:49:00Z",
+      "received_at_utc": "2026-12-08T11:54:00Z",
+      "source": "SOLAR1",
+      "speed_km_s": 438.0,
+      "density_cm3": 7.0,
+      "quality": 0,
+      "is_simulated": false,
+      "run_id": null
+    },
+    {
+      "schema_version": "measurement-v1",
+      "event_id": "SOLAR1:plasma:2026-12-08T11:50:00Z:live",
+      "kind": "plasma",
+      "measurement_time_utc": "2026-12-08T11:50:00Z",
+      "received_at_utc": "2026-12-08T11:55:00Z",
+      "source": "SOLAR1",
+      "speed_km_s": 441.0,
+      "density_cm3": 7.2,
+      "quality": 0,
+      "is_simulated": false,
+      "run_id": null
+    }
+  ]
+}
