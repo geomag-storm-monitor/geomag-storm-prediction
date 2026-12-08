@@ -41,10 +41,14 @@ The exact sink and consumer implementation remains to be designed and verified. 
 
 Use UTC, explicit units, event provenance, and separate measurement and processing times. Preserve simulation labels throughout the pipeline. Expose missing, delayed, or stale data rather than presenting it as fresh. Design sinks and consumers for retries and duplicates, and document checkpoint and retention behavior. Keep large datasets, generated artifacts, runtime state, and secrets out of Git.
 
+## Message contracts
+
+Kafka topics and the versioned measurement and forecast messages are defined in [packages/contracts](packages/contracts/README.md). Alert messages are not defined yet.
+
 ## Open decisions
 
 - **Model validation:** verify the historical joins and the availability of real-time inputs before deploying the planned three-hour Kp classifier. The [data plan](docs/data/kp-data-sources.md) defines the G1+ threshold, definitive GFZ labels, and UTC windows.
 - **Model and feature design:** validate available data, time windows, missing-data handling, and batch/stream parity before choosing the final pipeline.
-- **Operational details:** select compatible dependency versions, event schemas, retention periods, alert thresholds, and deployment settings during implementation.
+- **Operational details:** select compatible dependency versions, retention periods, alert thresholds, and deployment settings during implementation.
 
 Detailed design notes and diagrams belong in `docs/architecture/`.
