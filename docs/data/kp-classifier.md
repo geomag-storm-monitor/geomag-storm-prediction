@@ -88,6 +88,8 @@ python -m ml.evaluation.compare_kp_features
 
 Tabelę wyników i decyzję o pozostawieniu `kp-g1-v1` opisuje sekcja 3.5 [notatnika analizy](../../ml/notebooks/kp_model_analysis.ipynb).
 
+Przy obliczaniu przedziału 95% różnicy AP pomijane jest całe losowanie, jeśli choć w jednej z prób walidacyjnych wylosowane bloki nie zawierają G1+. Raport JSON podaje liczbę zaplanowanych losowań w `bootstrap_draws` i liczbę wykorzystanych w `bootstrap_draws_used` dla każdego wyniku. Jeśli nie ma żadnego poprawnego losowania, `difference_interval_95` ma wartość `null` (`n/a` w tabeli wyjściowej).
+
 ## Odtworzenie
 
 Po zbudowaniu ośmioletniej tabeli i podziału, z katalogu głównego repozytorium i w środowisku Spark, uruchom polecenia poniżej. Do lokalnego uruchomienia wystarczy Linux lub kontener z Pythonem 3.12 i Javą 17.

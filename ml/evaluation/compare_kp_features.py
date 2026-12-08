@@ -73,16 +73,20 @@ def week_samples(times, draws, generator):
 
 
 def interval(predictions, reference, samples):
-    """95% interval of the mean AP difference to the reference over paired week resamples."""
+    """Return the paired 95% AP difference interval and the number of draws used."""
     differences = 0
     for (_, labels, p), (_, reference_labels, reference_p), fold in zip(predictions, reference, samples):
         if not np.array_equal(labels, reference_labels):
             raise ValueError("The compared predictions cover different blocks")
+        # A draw contributes to the mean only if AP is defined in every fold.
         differences = differences + np.array([
             average_precision(labels[i], p[i]) - average_precision(labels[i], reference_p[i])
+            if labels[i].any() else np.nan
             for i in fold
         ])
-    return np.percentile(differences / len(samples), [2.5, 97.5]).tolist()
+    valid = differences[np.isfinite(differences)] / len(samples)
+    bounds = np.percentile(valid, [2.5, 97.5]).tolist() if len(valid) else None
+    return bounds, len(valid)
 
 
 def compare(spark, splits, bz_data, plan, draws):
@@ -125,13 +129,14 @@ def compare(spark, splits, bz_data, plan, draws):
         arrays = training.scoring_rows(validation.join(
             training.probabilities(model, validation.where(admit)), "epoch", "left"))
         policy = training.choose_alert_policy(arrays, plan, days)
+        bounds, draws_used = interval(result["predictions"], reference["predictions"], samples)
         rows.append({
             **{key: value for key, value in result.items() if key != "predictions"},
             "columns": list(SUBSETS[result["features"]]),
             "difference_to_reference": (result["mean_average_precision"]
                                         - reference["mean_average_precision"]),
-            "difference_interval_95": interval(
-                result["predictions"], reference["predictions"], samples),
+            "difference_interval_95": bounds,
+            "bootstrap_draws_used": draws_used,
             "alert_policy": policy,
         })
     return {
@@ -161,14 +166,15 @@ def main():
         spark.stop()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     training.write_json(args.output, report)
-    print("features|family|setting|ap2023|ap2024|mean|diff|interval|false30|f1|onset")
+    print("features|family|setting|ap2023|ap2024|mean|diff|interval|draws_used|false30|f1|onset")
     for row in report["results"]:
         setting = row.get("regParam", f"{row.get('maxDepth')}/{row.get('maxIter')}")
         policy, (first, second) = row["alert_policy"], row["fold_average_precision"]
-        low, high = row["difference_interval_95"]
+        bounds = row["difference_interval_95"]
+        interval_text = "n/a" if bounds is None else f"[{bounds[0]:+.3f},{bounds[1]:+.3f}]"
         print(f"{row['features']}|{row['family']}|{setting}|{first:.3f}|{second:.3f}|"
               f"{row['mean_average_precision']:.3f}|{row['difference_to_reference']:+.3f}|"
-              f"[{low:+.3f},{high:+.3f}]|{policy['false_alert_blocks_per_30_days']:.2f}|"
+              f"{interval_text}|{row['bootstrap_draws_used']}|{policy['false_alert_blocks_per_30_days']:.2f}|"
               f"{policy['f1']:.3f}|{policy['onset_recall']:.3f}")
 
 
