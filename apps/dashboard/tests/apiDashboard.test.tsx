@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../src/app/App'
+import { contractExamples } from '../src/data/contractExamples'
+import { latestMeasurementsUrl, measurementsUrl, utcWindowEnd } from '../src/data/measurementsApi'
+
+const seriesResponse = () => Response.json(contractExamples.measurements)
+const latestResponse = () => Response.json(contractExamples.latest)
+
+describe('measurement query parameters', () => {
+  it('omits the rolling end and encodes a known simulation run for both paths', () => {
+    expect(measurementsUrl({})).toBe('/api/v1/measurements?hours=3')
+    expect(latestMeasurementsUrl({})).toBe('/api/v1/measurements/latest')
+    const fixed = utcWindowEnd('2026-12-08T12:05')
+    const chart = new URLSearchParams(measurementsUrl({ hours: 24, end_utc: fixed, run_id: 'storm+1' }).split('?')[1])
+    const latest = new URLSearchParams(latestMeasurementsUrl({ run_id: 'storm+1' }).split('?')[1])
+    expect(chart.get('end_utc')).toBe('2026-12-08T12:05:00Z')
+    expect(chart.get('hours')).toBe('24')
+    expect(latest.get('run_id')).toBe(chart.get('run_id'))
+    expect(latest.get('run_id')).toBe('storm+1')
+    expect(utcWindowEnd('2026-02-31T12:05')).toBeUndefined()
+  })
+})
+
+describe('dashboard API mode', () => {
+  let host: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    window.history.replaceState(null, '', '#/przeglad')
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+  })
+
+  afterEach(async () => {
+    await act(() => root.unmount())
+    host.remove()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function select(name: string, value: string) {
+    return act(() => {
+      const field = host.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!
+      field.value = value
+      field.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  }
+
+  function goToMeasurements() {
+    return act(() => {
+      window.history.replaceState(null, '', '#/pomiary')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+  }
+
+  function apply(name: string, value: string) {
+    return act(() => {
+      const field = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!
+      field.value = value
+      field.form!.requestSubmit()
+    })
+  }
+
+  it('leaves demo offline, uses independent latest states and does not fetch for slider input', async () => {
+    const fetcher = vi.fn(async (url: string) => url.endsWith('/latest') ? latestResponse() : seriesResponse())
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    expect(host.textContent).toContain('Dane demo')
+    expect(fetcher).not.toHaveBeenCalled()
+
+    await select('mode', 'api')
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/measurements/latest', '/api/v1/measurements?hours=3',
+    ])
+    expect(host.textContent).toContain('Świeże')
+    expect(host.textContent).toContain('Nieaktualne')
+    expect(host.textContent).toContain('Prognozy z API są jeszcze niedostępne.')
+    expect(host.textContent).not.toContain('Dane demo')
+
+    await goToMeasurements()
+    const before = fetcher.mock.calls.length
+    const slider = host.querySelector<HTMLInputElement>('input[type=range]')!
+    const latestLabel = slider.getAttribute('aria-valuetext')
+    await act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider, '0')
+      slider.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(slider.getAttribute('aria-valuetext')).not.toBe(latestLabel)
+    expect(fetcher).toHaveBeenCalledTimes(before)
+  })
+
+  it('drops a late reply when the range changes and aborts when leaving API mode', async () => {
+    const pending: Array<{ signal?: AbortSignal | null; resolve: (response: Response) => void }> = []
+    const fetcher = vi.fn((_url: string, options?: RequestInit) => new Promise<Response>((resolve) => {
+      pending.push({ resolve, signal: options?.signal })
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    await goToMeasurements()
+    await select('mode', 'api')
+    expect(host.textContent).toContain('Pobieranie danych')
+
+    await select('hours', '6')
+    expect(pending[0].signal?.aborted).toBe(true)
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/measurements?hours=3', '/api/v1/measurements?hours=6',
+    ])
+    await act(() => pending[1].resolve(Response.json({ ...contractExamples.measurements, mag: [], plasma: [] })))
+    await act(() => pending[0].resolve(seriesResponse()))
+    expect(host.textContent).toContain('Brak próbek w wybranym zakresie.')
+    expect(host.querySelector('input[type=range]')).toBeNull()
+
+    await select('hours', '1')
+    await select('mode', 'demo')
+    expect(pending[2].signal?.aborted).toBe(true)
+    await act(() => pending[2].resolve(seriesResponse()))
+    expect(host.textContent).toContain('Dane demo')
+    expect(host.textContent).not.toContain('Połączono z API')
+  })
+
+  it('applies one simulation run to both endpoints and stops polling after applying a fixed UTC end', async () => {
+    vi.useFakeTimers()
+    const fetcher = vi.fn(async (url: string) => url.includes('/latest') ? latestResponse() : seriesResponse())
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    await select('mode', 'api')
+    await apply('run_id', ' storm+1 ')
+    expect(fetcher.mock.calls.slice(-2).map(([url]) => url)).toEqual([
+      '/api/v1/measurements/latest?run_id=storm%2B1', '/api/v1/measurements?hours=3&run_id=storm%2B1',
+    ])
+    await goToMeasurements()
+    expect(host.textContent).toContain('Symulacja storm+1')
+
+    await apply('end_utc', '2026-12-08T12:05')
+    expect(fetcher.mock.lastCall?.[0]).toBe('/api/v1/measurements?hours=3&end_utc=2026-12-08T12%3A05%3A00Z&run_id=storm%2B1')
+    const fixedCalls = fetcher.mock.calls.length
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(fetcher).toHaveBeenCalledTimes(fixedCalls)
+
+    await apply('end_utc', '')
+    expect(fetcher.mock.lastCall?.[0]).toBe('/api/v1/measurements?hours=3&run_id=storm%2B1')
+  })
+
+  it('keeps the previous response during a 503, retries and displays recovery', async () => {
+    vi.useFakeTimers()
+    const fetcher = vi.fn()
+      .mockImplementationOnce(async () => seriesResponse())
+      .mockImplementationOnce(async () => new Response(null, { status: 503 }))
+      .mockImplementationOnce(async () => seriesResponse())
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    await goToMeasurements()
+    await select('mode', 'api')
+    expect(host.querySelector('input[type=range]')).not.toBeNull()
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(host.textContent).toContain('Magazyn pomiarów jest niedostępny (503).')
+    expect(host.textContent).toContain('Dane z ostatniej udanej odpowiedzi')
+    expect(host.querySelector('input[type=range]')).not.toBeNull()
+
+    await act(() => host.querySelector<HTMLButtonElement>('.api-notice button')!.click())
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    expect(host.textContent).not.toContain('503')
+    expect(host.textContent).toContain('Połączono z API.')
+  })
+
+  it.each([422, 502])('shows an initial HTTP %s error without suggesting an empty result', async (status) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status })))
+    await act(() => root.render(<App />))
+    await goToMeasurements()
+    await select('mode', 'api')
+    expect(host.textContent).toContain(status === 422 ? 'API odrzuciło parametry zapytania (422).' : 'Brak połączenia z API.')
+    expect(host.textContent).not.toContain('Brak próbek')
+  })
+})
