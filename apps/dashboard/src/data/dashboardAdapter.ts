@@ -47,4 +47,3 @@ export function adaptDashboard({ measurements, latest, forecasts }: DashboardRes
 }
 
 export type DashboardSnapshot = ReturnType<typeof adaptDashboard>
-

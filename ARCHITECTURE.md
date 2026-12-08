@@ -32,7 +32,7 @@ The exact sink and consumer implementation remains to be designed and verified. 
 - **Simulator** (`apps/simulator`): produces repeatable, explicitly labeled synthetic scenarios using the same data contract.
 - **Streaming** (`apps/streaming`): computes time-based features and runs model inference with Spark Structured Streaming; archives results and publishes events.
 - **API** (`apps/api`): exposes recent measurements, predictions, and alerts, with PostgreSQL for application-facing history and WebSocket for live updates.
-- **Dashboard** (`apps/dashboard`): React and TypeScript interface for time-series data, status, alerts, and simulation controls. The [local UI demo](apps/dashboard/README.md) runs on synthetic scenarios.
+- **Dashboard** (`apps/dashboard`): React and TypeScript interface for time-series data, status, forecasts, and simulation controls. The [local UI demo](apps/dashboard/README.md) uses shared API v1 examples and simulated scenarios through the same dashboard adapter.
 - **Machine learning** (`ml`): exploratory analysis, Spark MLlib training, and evaluation using historical data.
 - **Shared packages** (`packages`): data contracts and feature definitions used across components. Shared code alone does not guarantee identical batch and streaming behavior; parity must be tested.
 - **Infrastructure** (`infrastructure`): container images, the ML Compose environment, and a [local Compose configuration](infrastructure/compose/README.md) that runs one Kafka broker with a persistent volume and the NOAA collector. Additional services will be added as their integrations are implemented.

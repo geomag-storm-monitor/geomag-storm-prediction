@@ -33,4 +33,3 @@ describe('API v1 dashboard adapter', () => {
     expect(current.issued_at_utc).toBe('2026-12-08T12:00:20Z')
   })
 })
-

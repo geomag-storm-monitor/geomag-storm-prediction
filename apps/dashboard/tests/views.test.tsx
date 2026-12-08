@@ -44,4 +44,3 @@ describe('forecast views', () => {
     expect(empty).not.toContain('<table')
   })
 })
-

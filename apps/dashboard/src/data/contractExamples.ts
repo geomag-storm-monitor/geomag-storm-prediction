@@ -9,4 +9,3 @@ export const contractExamples: DashboardResponses = {
   latest: latest as DashboardResponses['latest'],
   forecasts: forecasts as DashboardResponses['forecasts'],
 }
-
