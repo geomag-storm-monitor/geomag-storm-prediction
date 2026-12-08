@@ -78,6 +78,16 @@ W lokalnym porównaniu 13 konfiguracji (Spark 4.0.5, `local[2]`) GBT 4/48 popraw
 | GBT 4/48 | 0,609 | 0,725 | 0,667 |
 | GBT 3/24 | 0,594 | 0,687 | 0,641 |
 
+## Porównanie zestawów cech
+
+Skrypt [compare_kp_features.py](../../ml/evaluation/compare_kp_features.py) porównuje zestawy cech z Bz, prędkością, gęstością i v·Bs na tych samych dwóch próbach walidacyjnych. Nie czyta testu z 2025 r. i nie zmienia zapisanego modelu. Wynik zapisuje w `data/processed/kp-feature-comparison/comparison.json`.
+
+```sh
+python -m ml.evaluation.compare_kp_features
+```
+
+Tabelę wyników i decyzję o pozostawieniu `kp-g1-v1` opisuje sekcja 3.5 [notatnika analizy](../../ml/notebooks/kp_model_analysis.ipynb).
+
 ## Odtworzenie
 
 Po zbudowaniu ośmioletniej tabeli i podziału, z katalogu głównego repozytorium i w środowisku Spark, uruchom polecenia poniżej. Do lokalnego uruchomienia wystarczy Linux lub kontener z Pythonem 3.12 i Javą 17.
