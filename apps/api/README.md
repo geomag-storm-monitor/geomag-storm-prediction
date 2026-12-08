@@ -12,9 +12,20 @@ A repeated `event_id` is ignored, so the first receipt time is kept.
 
 ## Consumer
 
-The consumer group is `measurement-storage`. An offset is committed only after its message was stored or rejected, so a message can be delivered again but is not skipped by a restart. Messages that are not valid `measurement-v1` are logged and skipped. A database failure ends the program; restart it when PostgreSQL is available. After a forced stop, Kafka can take about 45 seconds to hand the topic to the next start.
+The consumer group is `measurement-storage`. An offset is committed only after its message was stored or rejected, so a message can be delivered again but is not skipped by a restart. Messages that are not valid `measurement-v1` are logged and skipped. A database failure ends the program: in Compose, Docker restarts it until PostgreSQL is available; outside Docker, start it again. During a Kafka outage it keeps running and continues when the broker returns. Messages that Kafka has deleted after its retention time cannot be read again. After a forced stop, Kafka can take about 45 seconds to hand the topic to the next start.
 
 `KAFKA_BOOTSTRAP_SERVERS`, `PGHOST`, `PGUSER`, `PGDATABASE`, and `PGPASSWORD` configure the connections. All but the password default to the local services. The [local Compose configuration](../../infrastructure/compose/README.md) runs it as the `consumer` service.
+
+## Failure trials
+
+Run by hand on 2026-12-08 against the local Compose services:
+
+| Trial | Result |
+|---|---|
+| PostgreSQL stopped for about 4 minutes | The consumer restarted repeatedly, then stored the waiting messages; every `event_id` in the topic was in the table |
+| Kafka stopped for about 3 minutes | The consumer kept running and continued afterwards; the collector logged delivery errors meanwhile |
+| Group reset to the oldest offset, consumer killed midway and started again | It continued from the committed offset, reported only duplicates, and left the stored rows unchanged |
+| Unusable messages on a temporary topic and schema | Each was rejected, and the following valid message was stored |
 
 ## Run and check
 

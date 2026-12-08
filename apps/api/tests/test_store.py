@@ -74,6 +74,14 @@ class DatabaseTest(unittest.TestCase):
         expected = datetime.strptime(first["received_at_utc"], "%Y-%m-%dT%H:%M:%SZ")
         self.assertEqual(self.rows("received_at_utc"), [(expected.replace(tzinfo=timezone.utc),)])
 
+    def test_a_value_too_large_for_its_column_raises_data_error(self):
+        import psycopg
+
+        # The consumer skips a message on this error, so the connection must stay usable.
+        with self.assertRaises(psycopg.DataError):
+            store.save_measurement(self.connection, {**example("measurement_mag"), "quality": 10 ** 12})
+        self.assertTrue(store.save_measurement(self.connection, example("measurement_mag")))
+
 
 if __name__ == "__main__":
     unittest.main()
