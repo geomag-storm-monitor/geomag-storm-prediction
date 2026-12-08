@@ -42,6 +42,7 @@ class MessageContractTest(unittest.TestCase):
         for change in (
             {"measurement_time_utc": "2026-12-07T22:56:00"},  # no UTC marker
             {"bz_gsm_nt": float("nan")},
+            {"bz_gsm_nt": 10 ** 400},  # too large for a float
             {"speed_km_s": 400.0},  # a plasma value in a magnetic field message
             {"is_simulated": True},  # a real source marked as simulated
             {"run_id": "demo-storm-1"},

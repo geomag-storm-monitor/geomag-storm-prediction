@@ -1,22 +1,30 @@
-# Local Kafka and collector
+# Local Kafka, collector, consumer, and PostgreSQL
 
 Start Docker Desktop, then run these PowerShell commands from the repository root.
+
+Once, create the local password file and replace `change-me` in it. Git ignores `.env`.
+
+```powershell
+Copy-Item infrastructure/compose/.env.example infrastructure/compose/.env
+```
+
+Every Compose command for this file needs it. Then start the services:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml up -d --wait
 ```
 
-This starts Kafka and then the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The first start builds the collector image. Both containers start again with Docker Desktop until `stop` or `down`.
+This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The first start builds the collector and consumer images. The containers start again with Docker Desktop until `stop` or `down`.
 
-## Collector
+## Collector and consumer
 
-Rebuild after changing the code, because the image holds a copy of it:
+Rebuild after changing the code, because each image holds a copy of it:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml up -d --wait --build
 ```
 
-Follow its log, or stop only the collector:
+Follow a log, or stop one service. Use `consumer` instead of `ingestion` for the consumer:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml logs -f ingestion
@@ -48,12 +56,26 @@ The consumer should print `kafka-smoke-test`. Windows PowerShell can add a UTF-8
 
 The Compose file does not set retention, so Kafka's broker default applies: `log.retention.hours=168` (7 days). Kafka deletes whole log segments, so a message can stay longer. Keep longer history outside Kafka. The running broker reports this value, with `log.roll.hours=168` and no size limit.
 
+## PostgreSQL
+
+PostgreSQL 18.7 has the database and user `geomag`. Connect from Windows at `127.0.0.1:5432` or from another service on the Compose network at `postgres:5432`. The `measurements` table is defined in [schema.sql](../../apps/api/src/schema.sql); the `consumer` service creates and fills it.
+
+Open an SQL prompt, and leave it with `\q`:
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml exec postgres psql -U geomag -d geomag
+```
+
+This connects inside the container, which does not ask for the password. Connections over the network do.
+
+The password is set when the database is first created. Changing `.env` later does not change it.
+
 ## Stop
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml down
 ```
 
-The `kafka-data` volume preserves topics and messages between starts. Removing the volume deletes the broker's stored data.
+The `kafka-data` volume preserves topics and messages, and `postgres-data` preserves the database, between starts. Removing a volume deletes its data; `down -v` removes both.
 
 See the [Apache Kafka single-node example](https://github.com/apache/kafka/blob/4.3.1/docker/examples/docker-compose-files/single-node/plaintext/docker-compose.yml) for the corresponding listener and controller settings.

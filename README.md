@@ -1,6 +1,6 @@
 # Geomagnetic storm prediction
 
-A project for analyzing solar wind data and forecasting geomagnetic disturbances using a Lambda architecture. The historical ML flow and the live NOAA collector with a local Kafka broker run today; the simulator, streaming, API, and dashboard have not yet been implemented.
+A project for analyzing solar wind data and forecasting geomagnetic disturbances using a Lambda architecture. The historical ML flow, the live NOAA collector with a local Kafka broker, and storage of its measurements in PostgreSQL run today; the simulator, streaming, API, and dashboard have not yet been implemented.
 
 - `apps/` — NOAA ingestion, simulator, streaming, API, and dashboard.
 - `ml/` — data exploration, model training, and evaluation.
@@ -23,7 +23,7 @@ With Docker Desktop started, run the historical ML flow and open Jupyter from th
 docker compose -f infrastructure/compose/compose.ml.yaml up --build
 ```
 
-Start the local Kafka broker and the NOAA collector. [Log, test, and stop commands](infrastructure/compose/README.md)
+Start the local Kafka broker, PostgreSQL, the NOAA collector, and the measurement consumer. Create the password file first, as described with the [log, test, and stop commands](infrastructure/compose/README.md).
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml up -d --wait

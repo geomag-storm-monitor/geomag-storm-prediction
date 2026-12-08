@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The offline Spark jobs build the Kp training table from NOAA DSCOVR and GFZ inputs, compare classifiers, and evaluate a frozen model. A local Compose configuration runs Kafka and the NOAA collector. The other live application services are planned. [Kp data and evaluation](docs/data/kp-evaluation-data.md) · [Kp classifier](docs/data/kp-classifier.md)
+The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The offline Spark jobs build the Kp training table from NOAA DSCOVR and GFZ inputs, compare classifiers, and evaluate a frozen model. A local Compose configuration runs Kafka, the NOAA collector, PostgreSQL, and the consumer that stores measurements. The other live application services are planned. [Kp data and evaluation](docs/data/kp-evaluation-data.md) · [Kp classifier](docs/data/kp-classifier.md)
 
 ## Data flow
 
@@ -35,7 +35,7 @@ The exact sink and consumer implementation remains to be designed and verified. 
 - **Dashboard** (`apps/dashboard`): React and TypeScript interface for time-series data, status, alerts, and simulation controls. The [local UI demo](apps/dashboard/README.md) runs on synthetic scenarios.
 - **Machine learning** (`ml`): exploratory analysis, Spark MLlib training, and evaluation using historical data.
 - **Shared packages** (`packages`): data contracts and feature definitions used across components. Shared code alone does not guarantee identical batch and streaming behavior; parity must be tested.
-- **Infrastructure** (`infrastructure`): container images, the ML Compose environment, and a [local Compose configuration](infrastructure/compose/README.md) that runs one Kafka broker with a persistent volume and the NOAA collector. Additional services will be added as their integrations are implemented.
+- **Infrastructure** (`infrastructure`): container images, the ML Compose environment, and a [local Compose configuration](infrastructure/compose/README.md) that runs one Kafka broker with a persistent volume, the NOAA collector, PostgreSQL, and the measurement consumer. Additional services will be added as their integrations are implemented.
 
 ## Data and reliability principles
 
