@@ -46,6 +46,19 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
+    restart: unless-stopped
+
+  ingestion:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/ingestion.Dockerfile
+    environment:
+      # Adres Kafki wewnątrz sieci Dockera.
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:19092"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   kafka-data:

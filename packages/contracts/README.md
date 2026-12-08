@@ -6,7 +6,7 @@
 | [src/messages.py](src/messages.py) | Kafka topics, live message versions, and validation (standard library only) |
 | [examples/](examples/) | One JSON example per message case; the values are illustrative, not measurements or model outputs |
 
-The live applications are not implemented yet. These contracts describe what they are expected to exchange.
+[Ingestion](../../apps/ingestion/README.md) publishes measurement messages. The other live applications are not implemented yet; for them these contracts describe the expected exchange.
 
 ## Topics
 
