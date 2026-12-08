@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { demoMetadata, finalMinute, getForecasts, getSamples, initialMinute, recoveryMinute, type Scenario } from './demo'
-import type { DashboardData } from './types'
+import { adaptDashboard } from './dashboardAdapter'
+import { demoResponses, finalMinute, initialMinute, recoveryMinute, type Scenario } from './demo'
 
 export function useDemoDashboard() {
   const [scenario, setScenario] = useState<Scenario>('quiet')
   const [minute, setMinute] = useState(initialMinute)
   const [playing, setPlaying] = useState(false)
-  const forecasts = useMemo(() => getForecasts(scenario), [scenario])
-  const samples = useMemo(() => getSamples(scenario), [scenario])
   const active = playing && minute < finalMinute
+  const snapshot = useMemo(() => adaptDashboard(demoResponses(scenario, minute)), [scenario, minute])
 
   useEffect(() => {
     if (!active) return
     const timer = window.setInterval(() => setMinute((current) => Math.min(current + 1, finalMinute)), 1000)
-
     return () => window.clearInterval(timer)
   }, [active])
 
@@ -32,13 +30,6 @@ export function useDemoDashboard() {
     restart()
   }
 
-  const data: DashboardData = {
-    ...demoMetadata,
-    forecasts,
-    samples,
-    now: minute,
-    interrupted: scenario === 'interruption' && minute < recoveryMinute,
-  }
-
-  return { data, scenario, active, finished: minute === finalMinute, changeScenario, togglePlayback, restart }
+  const interrupted = scenario === 'interruption' && minute < recoveryMinute
+  return { data: { ...snapshot, interrupted }, scenario, active, finished: minute === finalMinute, changeScenario, togglePlayback, restart }
 }

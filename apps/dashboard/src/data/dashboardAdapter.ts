@@ -33,6 +33,7 @@ export function adaptDashboard({ measurements, latest, forecasts }: DashboardRes
     plasma: measurements.plasma.map(reading),
     latest: {
       now: toMinute(latest.generated_at_utc),
+      staleAfterMinutes: latest.stale_after_seconds / 60,
       mag: { ...latest.mag, measurement: latest.mag.measurement && reading(latest.mag.measurement) },
       plasma: { ...latest.plasma, measurement: latest.plasma.measurement && reading(latest.plasma.measurement) },
     },
