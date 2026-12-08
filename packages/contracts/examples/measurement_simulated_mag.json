@@ -1,0 +1,12 @@
+{
+  "schema_version": "measurement-v1",
+  "event_id": "simulator:mag:2026-01-01T00:00:00Z:demo-storm-1",
+  "kind": "mag",
+  "measurement_time_utc": "2026-01-01T00:00:00Z",
+  "received_at_utc": "2026-01-01T00:00:05Z",
+  "source": "simulator",
+  "bz_gsm_nt": -12.0,
+  "quality": null,
+  "is_simulated": true,
+  "run_id": "demo-storm-1"
+}

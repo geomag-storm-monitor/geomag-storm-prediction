@@ -1,0 +1,28 @@
+{
+  "schema_version": "forecast-v1",
+  "event_id": "kp-g1-v1:2026-01-01T03:00:00Z:demo-storm-1",
+  "forecast_time_utc": "2026-01-01T03:00:00Z",
+  "target_end_utc": "2026-01-01T06:00:00Z",
+  "issued_at_utc": "2026-01-01T03:00:20Z",
+  "status": "forecast",
+  "probability_g1_plus": 0.87,
+  "threshold": 0.0811,
+  "above_threshold": true,
+  "model_version": "kp-g1-v1",
+  "feature_version": "kp-features-v2",
+  "features": {
+    "bz_gsm_mean_nt": -12.0,
+    "bz_minutes": 180,
+    "speed_mean_km_s": 650.0,
+    "speed_minutes": 180,
+    "density_mean_cm3": 12.0,
+    "density_minutes": 180,
+    "bz_min_nt": -15.0,
+    "bz_negative_minutes": 180,
+    "bz_recent_60_mean_nt": -12.0,
+    "bz_recent_60_minutes": 60
+  },
+  "sources": ["simulator"],
+  "is_simulated": true,
+  "run_id": "demo-storm-1"
+}
