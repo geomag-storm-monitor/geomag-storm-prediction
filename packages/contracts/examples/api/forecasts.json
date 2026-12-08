@@ -1,0 +1,98 @@
+{
+  "generated_at_utc": "2026-12-08T12:05:00Z",
+  "forecasts": [
+    {
+      "schema_version": "forecast-v1",
+      "event_id": "kp-g1-v1:2026-12-08T12:00:00Z:live",
+      "forecast_time_utc": "2026-12-08T12:00:00Z",
+      "target_end_utc": "2026-12-08T15:00:00Z",
+      "issued_at_utc": "2026-12-08T12:00:20Z",
+      "status": "forecast",
+      "probability_g1_plus": 0.034,
+      "threshold": 0.081113,
+      "above_threshold": false,
+      "model_version": "kp-g1-v1",
+      "feature_version": "kp-features-v2",
+      "features": {
+        "bz_gsm_mean_nt": 0.8,
+        "bz_minutes": 176,
+        "speed_mean_km_s": 498.2,
+        "speed_minutes": 174,
+        "density_mean_cm3": 0.9,
+        "density_minutes": 174,
+        "bz_min_nt": -3.1,
+        "bz_negative_minutes": 62,
+        "bz_recent_60_mean_nt": 1.4,
+        "bz_recent_60_minutes": 59
+      },
+      "sources": [
+        "SOLAR1"
+      ],
+      "is_simulated": false,
+      "run_id": null,
+      "is_current": true
+    },
+    {
+      "schema_version": "forecast-v1",
+      "event_id": "kp-g1-v1:2026-12-08T09:00:00Z:live",
+      "forecast_time_utc": "2026-12-08T09:00:00Z",
+      "target_end_utc": "2026-12-08T12:00:00Z",
+      "issued_at_utc": "2026-12-08T09:00:20Z",
+      "status": "forecast",
+      "probability_g1_plus": 0.41,
+      "threshold": 0.081113,
+      "above_threshold": true,
+      "model_version": "kp-g1-v1",
+      "feature_version": "kp-features-v2",
+      "features": {
+        "bz_gsm_mean_nt": 0.8,
+        "bz_minutes": 176,
+        "speed_mean_km_s": 498.2,
+        "speed_minutes": 174,
+        "density_mean_cm3": 0.9,
+        "density_minutes": 174,
+        "bz_min_nt": -3.1,
+        "bz_negative_minutes": 62,
+        "bz_recent_60_mean_nt": 1.4,
+        "bz_recent_60_minutes": 59
+      },
+      "sources": [
+        "SOLAR1"
+      ],
+      "is_simulated": false,
+      "run_id": null,
+      "is_current": false
+    },
+    {
+      "schema_version": "forecast-v1",
+      "event_id": "kp-g1-v1:2026-12-08T06:00:00Z:live",
+      "forecast_time_utc": "2026-12-08T06:00:00Z",
+      "target_end_utc": "2026-12-08T09:00:00Z",
+      "issued_at_utc": "2026-12-08T06:00:20Z",
+      "status": "insufficient_data",
+      "probability_g1_plus": null,
+      "threshold": 0.081113,
+      "above_threshold": null,
+      "model_version": "kp-g1-v1",
+      "feature_version": "kp-features-v2",
+      "features": {
+        "bz_gsm_mean_nt": 0.8,
+        "bz_minutes": 176,
+        "speed_mean_km_s": 498.2,
+        "speed_minutes": 174,
+        "density_mean_cm3": 0.9,
+        "density_minutes": 174,
+        "bz_min_nt": -3.1,
+        "bz_negative_minutes": 62,
+        "bz_recent_60_mean_nt": null,
+        "bz_recent_60_minutes": 0
+      },
+      "sources": [
+        "SOLAR1"
+      ],
+      "is_simulated": false,
+      "run_id": null,
+      "is_current": false
+    }
+  ]
+}
