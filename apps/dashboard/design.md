@@ -98,7 +98,7 @@ typography:
 
 Aplikacja korzysta ze sztywnego, responsywnego szkieletu (App Shell):
 - **Pasek boczny (Left Sidebar)**: szerokość 52px na desktopie (tylko ikony z tooltipami, oddzielone poziomym separatorem 1px), na urządzeniach mobilnych zwijany do dolnego lub górnego paska nawigacji.
-- **Górny pasek (Topbar)**: wysokość 52px, po lewej ikona modułu i tytuł widoku, po prawej oznaczenie `DEMO · dane symulowane` oraz zegar symulacji UTC.
+- **Górny pasek (Topbar)**: wysokość 52px, po lewej ikona modułu i tytuł widoku, po prawej oznaczenie `Dane demo` oraz zegar scenariusza UTC.
 - **Obszar roboczy (Bento Grid)**: siatka CSS Grid z równym odstępem `12px` lub `16px` oraz paddingiem zewnętrznym `16px`. Padding wewnątrz kart wynosi `16px` – `20px`.
 
 ```yaml

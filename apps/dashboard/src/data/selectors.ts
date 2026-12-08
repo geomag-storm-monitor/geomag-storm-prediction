@@ -1,30 +1,34 @@
-import type { Forecast, Metric, Sample } from './types'
+import type { DashboardSnapshot, ForecastEntry, Reading } from './dashboardAdapter'
+import type { Metric } from './types'
 
 export const blockMinutes = 180
-export const sampleIntervalMinutes = 10
 
-export function forecastStatus(forecast: Forecast, alertThreshold: number) {
-  if (forecast.probability === null) return { text: 'Brak prognozy', tone: 'neutral' } as const
-  if (forecast.probability >= alertThreshold) return { text: 'Przekroczenie progu', tone: 'negative' } as const
+export function currentForecast(forecasts: ForecastEntry[]) {
+  return forecasts.find((record) => record.is_current)
+}
+
+export function forecastStatus(forecast: ForecastEntry) {
+  if (forecast.status === 'insufficient_data') return { text: 'Niewystarczające dane', tone: 'neutral' } as const
+  if (forecast.above_threshold) return { text: 'Przekroczenie progu', tone: 'negative' } as const
   return { text: 'Poniżej progu', tone: 'positive' } as const
 }
 
-export function receivedSamples(samples: Sample[], end: number, start = 0, limit = end) {
-  return samples.filter((sample) => sample.minute >= start && sample.minute < end && sample.received <= limit)
+export function readingsInWindow<T extends Reading>(series: T[], start: number, end: number, receivedBy = Infinity) {
+  return series.filter(({ minute, received }) => minute >= start && minute < end && received <= receivedBy)
 }
 
-export function latestSample(samples: Sample[], metric: Metric) {
-  return samples.findLast((sample) => sample.values[metric] !== null)
+export function forecastInputs<T extends Reading>(series: T[], forecast: ForecastEntry) {
+  return readingsInWindow(series, forecast.start - blockMinutes, forecast.start, forecast.start)
 }
 
-export function sampleStatus(sample: Sample | undefined, now: number) {
-  if (!sample) return { text: 'Brak danych', tone: 'neutral' } as const
-  if (now - sample.minute > 20) return { text: 'Nieaktualne', tone: 'neutral' } as const
-  if (sample.received - sample.minute > 3) return { text: 'Opóźnione', tone: 'neutral' } as const
-  return { text: 'Świeże', tone: 'neutral' } as const
+export function metricValue(reading: Reading | undefined, metric: Metric) {
+  if (!reading || (reading.quality !== 0 && reading.quality !== null)) return null
+  if (reading.kind === 'mag') return metric === 'bz' ? reading.bz_gsm_nt : null
+  if (metric === 'bz') return null
+  return metric === 'speed' ? reading.speed_km_s : reading.density_cm3
 }
 
-export function inputCoverage(samples: Sample[], start: number, metric: Metric) {
-  const input = receivedSamples(samples, start, start - blockMinutes)
-  return Math.round(input.filter((sample) => sample.values[metric] !== null).length / (blockMinutes / sampleIntervalMinutes) * 100)
+export function readingStatus(latest: DashboardSnapshot['latest']['mag' | 'plasma']) {
+  if (!latest.measurement) return 'Brak pomiaru'
+  return latest.is_stale ? 'Nieaktualne' : 'Świeże'
 }

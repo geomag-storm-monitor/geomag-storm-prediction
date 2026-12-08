@@ -1,73 +1,104 @@
 import { describe, expect, it } from 'vitest'
-import { demoMetadata, getForecasts, getSamples, initialMinute, recoveryMinute } from '../src/data/demo'
-import { forecastStatus, inputCoverage, latestSample, receivedSamples, sampleStatus } from '../src/data/selectors'
-import type { Sample } from '../src/data/types'
+import { contractExamples } from '../src/data/contractExamples'
+import { adaptDashboard } from '../src/data/dashboardAdapter'
+import { demoResponses, initialMinute, recoveryMinute } from '../src/data/demo'
+import { currentForecast, forecastInputs, forecastStatus, metricValue, readingsInWindow, readingStatus } from '../src/data/selectors'
+
+it.each(['threshold', 'missing-bz', 'interruption'] as const)('uses contract provenance and event IDs in the %s scenario', (scenario) => {
+  const { measurements, forecasts } = demoResponses(scenario, initialMinute)
+  const runId = `dashboard-${scenario}`
+  expect(measurements.mag.length).toBeGreaterThan(0)
+  expect(measurements.plasma.length).toBeGreaterThan(0)
+  expect(forecasts.forecasts.length).toBeGreaterThan(0)
+
+  for (const record of [...measurements.mag, ...measurements.plasma]) {
+    expect(record).toMatchObject({
+      source: 'simulator', is_simulated: true, run_id: runId,
+      event_id: `simulator:${record.kind}:${record.measurement_time_utc}:${runId}`,
+    })
+  }
+
+  for (const forecast of forecasts.forecasts) {
+    expect(forecast).toMatchObject({
+      sources: ['simulator'], is_simulated: true, run_id: runId,
+      event_id: `${forecast.model_version}:${forecast.forecast_time_utc}:${runId}`,
+    })
+  }
+})
 
 describe('forecast scenarios', () => {
-  it('distinguishes a valid 0% result from an unavailable forecast', () => {
-    const [, , zero] = getForecasts('quiet')
-    const [missing] = getForecasts('missing-bz')
+  it('distinguishes zero probability, insufficient data and an empty forecast list', () => {
+    const { forecasts } = adaptDashboard(demoResponses('missing-bz', initialMinute))
+    const [missing, zero] = forecasts
 
-    expect(zero.probability).toBe(0)
-    expect(forecastStatus(zero, demoMetadata.alertThreshold).text).toBe('Poniżej progu')
-    expect(missing.probability).toBeNull()
-    expect(missing.unavailableReason).toMatch(/Bz/)
-    expect(forecastStatus(missing, demoMetadata.alertThreshold).text).toBe('Brak prognozy')
+    expect(zero.probability_g1_plus).toBe(0)
+    expect(forecastStatus(zero).text).toBe('Poniżej progu')
+    expect(missing.probability_g1_plus).toBeNull()
+    expect(forecastStatus(missing).text).toBe('Niewystarczające dane')
+    expect(currentForecast(forecasts)).toBe(missing)
+    expect(adaptDashboard(demoResponses('empty', initialMinute)).forecasts).toEqual([])
+    expect(currentForecast([])).toBeUndefined()
   })
 
-  it('marks a forecast at the alert threshold as a threshold crossing', () => {
-    const [forecast] = getForecasts('threshold')
-    const threshold = demoMetadata.alertThreshold
+  it('takes the current flag and threshold decision from the record', () => {
+    const [forecast] = adaptDashboard(demoResponses('threshold', initialMinute)).forecasts
+    if (forecast.status !== 'forecast') throw new Error('Expected the threshold scenario to have a forecast')
+    const past = { ...forecast, is_current: false }
 
-    expect(forecastStatus(forecast, threshold).tone).toBe('negative')
-    expect(forecastStatus({ ...forecast, probability: threshold }, threshold).tone).toBe('negative')
-    expect(forecastStatus({ ...forecast, probability: threshold - 1 }, threshold).tone).toBe('positive')
+    expect(currentForecast([past, forecast])).toBe(forecast)
+    expect(currentForecast([past])).toBeUndefined()
+    expect(forecastStatus(forecast).tone).toBe('negative')
+    expect(forecastStatus({ ...forecast, above_threshold: false }).tone).toBe('positive')
   })
 })
 
-describe('synthetic measurements', () => {
-  it('shows lower Bz coverage and stale Bz while plasma remains fresh', () => {
-    const samples = getSamples('missing-bz')
-    const [forecast] = getForecasts('missing-bz')
-    const received = receivedSamples(samples, initialMinute)
+describe('measurement scenarios', () => {
+  it('keeps stale Bz distinct from fresh plasma and from an absent reading', () => {
+    const missing = adaptDashboard(demoResponses('missing-bz', initialMinute))
+    const empty = adaptDashboard(demoResponses('empty', initialMinute))
 
-    expect(inputCoverage(samples, forecast.start, 'bz')).toBe(61)
-    expect(inputCoverage(samples, forecast.start, 'speed')).toBe(100)
-    expect(sampleStatus(latestSample(received, 'bz'), initialMinute).text).toBe('Nieaktualne')
-    expect(sampleStatus(latestSample(received, 'speed'), initialMinute).text).toBe('Świeże')
+    expect(readingStatus(missing.latest.mag)).toBe('Nieaktualne')
+    expect(readingStatus(missing.latest.plasma)).toBe('Świeże')
+    expect(readingStatus(empty.latest.mag)).toBe('Brak pomiaru')
   })
 
   it('retains the last Bz timestamp during an interruption and updates at recovery', () => {
-    const samples = getSamples('interruption')
-    const initial = latestSample(receivedSamples(samples, initialMinute), 'bz')
-    const beforeRecovery = latestSample(receivedSamples(samples, recoveryMinute - 1), 'bz')
-    const afterRecovery = latestSample(receivedSamples(samples, recoveryMinute), 'bz')
+    const initial = adaptDashboard(demoResponses('interruption', initialMinute))
+    const before = adaptDashboard(demoResponses('interruption', recoveryMinute - 1))
+    const after = adaptDashboard(demoResponses('interruption', recoveryMinute))
 
-    expect(initial?.minute).toBe(initialMinute - 85)
-    expect(beforeRecovery?.minute).toBe(initial?.minute)
-    expect(sampleStatus(beforeRecovery, recoveryMinute - 1).text).toBe('Nieaktualne')
-    expect(afterRecovery?.minute).toBe(recoveryMinute - 1)
-    expect(sampleStatus(afterRecovery, recoveryMinute).text).toBe('Świeże')
+    expect(before.latest.mag.measurement?.minute).toBe(initial.latest.mag.measurement?.minute)
+    expect(readingStatus(before.latest.mag)).toBe('Nieaktualne')
+    expect(after.latest.mag.measurement?.minute).toBe(recoveryMinute - 1)
+    expect(readingStatus(after.latest.mag)).toBe('Świeże')
   })
 
-  it('includes the start, excludes the end and ignores samples received after the cutoff', () => {
-    const values = { bz: -1, speed: 420, density: 6 }
-    const samples: Sample[] = [
-      { minute: 9, received: 10, values },
-      { minute: 10, received: 11, values },
-      { minute: 18, received: 20, values },
-      { minute: 19, received: 21, values },
-      { minute: 20, received: 20, values },
-    ]
+  it('keeps late records in measurement history and applies both forecast window boundaries', () => {
+    const snapshot = adaptDashboard(contractExamples)
+    const [forecast] = snapshot.forecasts
+    const start = forecast.start - 180
+    const end = forecast.start
+    const example = snapshot.mag[0]
+    const opening = { ...example, minute: start, received: end }
+    const tooEarly = { ...example, minute: start - 1, received: end }
+    const late = { ...example, received: end + 1 / 6 }
+    const atEnd = { ...example, minute: end, received: end }
+    const series = [tooEarly, opening, late, atEnd]
 
-    expect(receivedSamples(samples, 20, 10).map(({ minute }) => minute)).toEqual([10, 18])
+    expect(late.received).toBeLessThan(forecast.issued)
+    expect(readingsInWindow(series, start, end)).toEqual([opening, late])
+    expect(forecastInputs(series, forecast)).toEqual([opening])
+    expect(forecastInputs(snapshot.mag, forecast)).toEqual([])
+    expect(forecastInputs(snapshot.plasma, forecast)).toEqual(snapshot.plasma)
   })
 
-  it('distinguishes a late but recent measurement from a missing sample', () => {
-    const sample: Sample = { minute: 10, received: 15, values: { bz: 0, speed: 420, density: 6 } }
+  it('masks invalid quality and keeps null values independent within a series', () => {
+    const [plasma] = adaptDashboard(contractExamples).plasma
+    const partial = { ...plasma, density_cm3: null }
 
-    expect(latestSample([sample], 'bz')).toBe(sample)
-    expect(sampleStatus(sample, 16).text).toBe('Opóźnione')
-    expect(sampleStatus(undefined, 16).text).toBe('Brak danych')
+    expect(metricValue(partial, 'speed')).toBe(plasma.speed_km_s)
+    expect(metricValue(partial, 'density')).toBeNull()
+    expect(metricValue({ ...plasma, quality: 1 }, 'speed')).toBeNull()
+    expect(metricValue({ ...plasma, quality: null, speed_km_s: 0 }, 'speed')).toBe(0)
   })
 })

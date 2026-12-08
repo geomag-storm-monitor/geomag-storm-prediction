@@ -1,54 +1,104 @@
-import { sampleIntervalMinutes } from './selectors'
-import type { Forecast, Sample } from './types'
+import type { ForecastRecord, MagneticMeasurement, Measurement, PlasmaMeasurement, UtcTimestamp } from './api-v1'
+import { contractExamples } from './contractExamples'
+import { toMinute, type DashboardResponses } from './dashboardAdapter'
 
-const demoDay = Date.UTC(2026, 11, 8) / 60_000
-export const initialMinute = demoDay + 725
-export const finalMinute = demoDay + 755
-export const recoveryMinute = demoDay + 741
-
-export const demoMetadata = {
-  alertThreshold: 60,
-  modelVersion: 'kp-g1-v1',
-  source: 'Lokalny scenariusz',
-}
+export const initialMinute = toMinute(contractExamples.measurements.generated_at_utc)
+export const finalMinute = initialMinute + 30
+export const recoveryMinute = initialMinute + 16
+const staleAfterSeconds = contractExamples.latest.stale_after_seconds
+const blockStart = toMinute(contractExamples.forecasts.forecasts[0].forecast_time_utc)
+const simulatorSource = 'simulator'
 
 export const scenarios = {
-  quiet: { name: 'Spokojne warunki', probability: 24 },
-  threshold: { name: 'Przekroczenie progu', probability: 76 },
-  'missing-bz': { name: 'Brak świeżego Bz', probability: null },
-  interruption: { name: 'Przerwa i wznowienie strumienia', probability: null },
+  quiet: { name: 'Przykładowe odpowiedzi API' },
+  threshold: { name: 'Przekroczenie progu' },
+  'missing-bz': { name: 'Brak świeżego Bz' },
+  interruption: { name: 'Przerwa i wznowienie strumienia' },
+  empty: { name: 'Brak danych' },
 } as const
 
 export type Scenario = keyof typeof scenarios
 
-const forecastStarts = [720, 540, 360, 180]
-
-export function getForecasts(scenario: Scenario): Forecast[] {
-  const probability = scenarios[scenario].probability
-  const probabilities = [probability, 18, 0, 13]
-  return forecastStarts.map((start, index) => ({
-    start: demoDay + start,
-    probability: probabilities[index],
-    unavailableReason: probabilities[index] === null ? 'Brak świeżego pomiaru Bz w oknie wejściowym.' : undefined,
-  }))
+function timestamp(minute: number): UtcTimestamp {
+  return new Date(Math.round(minute * 60_000)).toISOString().replace('.000Z', 'Z') as UtcTimestamp
 }
 
-export function getSamples(scenario: Scenario): Sample[] {
-  return Array.from({ length: 76 }, (_, index) => {
-    const offset = index * sampleIntervalMinutes
-    const minute = demoDay + offset
-    const storm = scenario === 'threshold' ? Math.min(1, Math.max(0, (index - 50) / 17)) : 0
-    const interrupted = scenario === 'interruption' && offset >= 650 && offset < 740
-    const bzMissing = interrupted || (scenario === 'missing-bz' && offset >= 650)
-    const swing = Math.sin(index * 0.62) + 0.55 * Math.cos(index * 1.68)
-    return {
-      minute,
-      received: minute + (index % 11 === 0 ? 5 : 1),
-      values: {
-        bz: bzMissing ? null : -2.6 + 2.5 * swing - 9 * storm,
-        speed: interrupted ? null : 425 + 27 * swing + 160 * storm,
-        density: interrupted ? null : 6.1 + 1.8 * swing + 4 * storm,
-      },
+function latestReading<T extends Measurement>(series: T[], now: number) {
+  const measurement = series.at(-1)
+  if (!measurement) return { measurement: null, is_stale: true } as const
+  return { measurement, is_stale: (now - toMinute(measurement.measurement_time_utc)) * 60 > staleAfterSeconds }
+}
+
+function simulatedSeries(scenario: Scenario) {
+  const mag: MagneticMeasurement[] = []
+  const plasma: PlasmaMeasurement[] = []
+  const run_id = `dashboard-${scenario}`
+  const fields = { schema_version: 'measurement-v1', is_simulated: true, run_id, source: simulatorSource, quality: null } as const
+  // Each stream has its own measurement and receipt times.
+  for (let minute = blockStart - 12 * 60; minute < finalMinute; minute++) {
+    if (scenario === 'interruption' && minute >= blockStart - 70 && minute < recoveryMinute - 1) continue
+    const swing = Math.sin((minute - blockStart) / 8)
+    const storm = scenario === 'threshold' ? Math.min(1, Math.max(0, (minute - blockStart + 180) / 150)) : 0
+    if (scenario !== 'missing-bz' || minute < blockStart - 70) {
+      const measurementTime = timestamp(minute)
+      mag.push({
+        ...fields, kind: 'mag', event_id: `${simulatorSource}:mag:${measurementTime}:${run_id}`,
+        measurement_time_utc: measurementTime, received_at_utc: timestamp(minute + 1),
+        bz_gsm_nt: -2.6 + 2.5 * swing - 9 * storm,
+      })
     }
+    const plasmaTime = timestamp(minute - 0.5)
+    plasma.push({
+      ...fields, kind: 'plasma', event_id: `${simulatorSource}:plasma:${plasmaTime}:${run_id}`,
+      measurement_time_utc: plasmaTime, received_at_utc: timestamp(minute + 1.5),
+      speed_km_s: 425 + 27 * swing + 160 * storm,
+      density_cm3: 6.1 + 1.8 * swing + 4 * storm,
+    })
+  }
+  return { mag, plasma }
+}
+
+export function demoResponses(scenario: Scenario, now: number): DashboardResponses {
+  if (scenario === 'quiet' && now === initialMinute) return contractExamples
+
+  const generated_at_utc = timestamp(now)
+  const series = scenario === 'quiet' ? contractExamples.measurements
+    : scenario === 'empty' ? { mag: [], plasma: [] } : simulatedSeries(scenario)
+  const mag = receivedBy(series.mag, now)
+  const plasma = receivedBy(series.plasma, now)
+  const forecasts = scenario === 'empty' ? [] : scenario === 'quiet'
+    ? contractExamples.forecasts.forecasts.map((record) => ({ ...record, is_current: now < toMinute(record.target_end_utc) }))
+    : simulatedForecasts(scenario, now)
+
+  return {
+    measurements: { generated_at_utc, mag, plasma },
+    latest: { generated_at_utc, stale_after_seconds: staleAfterSeconds, mag: latestReading(mag, now), plasma: latestReading(plasma, now) },
+    forecasts: { generated_at_utc, forecasts },
+  }
+}
+
+function receivedBy<T extends Measurement>(series: T[], now: number) {
+  return series.filter((record) => toMinute(record.measurement_time_utc) < now && toMinute(record.received_at_utc) <= now)
+}
+
+function simulatedForecasts(scenario: Scenario, now: number): ForecastRecord[] {
+  return contractExamples.forecasts.forecasts.map((record, index): ForecastRecord => {
+    const run_id = `dashboard-${scenario}`
+    const common = {
+      ...record, run_id, is_simulated: true as const,
+      event_id: `${record.model_version}:${record.forecast_time_utc}:${run_id}`,
+      sources: [simulatorSource],
+      is_current: now < toMinute(record.target_end_utc),
+    }
+    if (index === 0 && scenario !== 'threshold') {
+      return {
+        ...common,
+        features: { ...common.features, bz_minutes: 110, bz_recent_60_mean_nt: null, bz_recent_60_minutes: 0 },
+        status: 'insufficient_data', probability_g1_plus: null, above_threshold: null,
+      }
+    }
+    if (index === 1) return { ...common, status: 'forecast', probability_g1_plus: 0, above_threshold: false }
+    if (index === 0) return { ...common, status: 'forecast', probability_g1_plus: 0.76, above_threshold: true }
+    return common
   })
 }

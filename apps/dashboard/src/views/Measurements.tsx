@@ -3,59 +3,76 @@ import { Chart } from '../components/Chart'
 import type { IconName } from '../components/Icon'
 import { Panel } from '../components/Panel'
 import { Time } from '../components/Time'
+import type { DashboardSnapshot, ForecastEntry } from '../data/dashboardAdapter'
 import { metricKeys, metrics } from '../data/metrics'
-import { blockMinutes, receivedSamples } from '../data/selectors'
-import type { DashboardData, Metric } from '../data/types'
+import { blockMinutes, forecastInputs, metricValue, readingsInWindow } from '../data/selectors'
+import type { Metric } from '../data/types'
 import { measurement, time, timeRange } from '../lib/format'
 
 const metricIcons: Record<Metric, IconName> = { bz: 'bolt', speed: 'speed', density: 'density' }
 
-export function Measurements({ samples, now, source, block }: Pick<DashboardData, 'samples' | 'now' | 'source'> & { block?: number }) {
-  const [range, setRange] = useState(block === undefined ? '180' : 'block')
-  const [selectedMinute, setSelectedMinute] = useState<number>()
-  const isForecastWindow = range === 'block' && block !== undefined
-  const end = isForecastWindow ? block : now
-  const start = isForecastWindow ? block - blockMinutes : now - Number(range)
-  const visible = receivedSamples(samples, end, start)
-  const selectedIndex = visible.findIndex((sample) => sample.minute === selectedMinute)
-  const activeIndex = selectedIndex < 0 ? visible.length - 1 : selectedIndex
-  const selected = visible[activeIndex]
+export function Measurements({ mag, plasma, now, latest, block, requestedBlock }: Pick<DashboardSnapshot, 'mag' | 'plasma' | 'now' | 'latest'> & {
+  block?: ForecastEntry
+  requestedBlock: boolean
+}) {
+  const [range, setRange] = useState(block ? 'block' : '180')
+  const [selectedId, setSelectedId] = useState<string>()
+  const forecast = range === 'block' ? block : undefined
+  const end = forecast?.start ?? now
+  const start = forecast ? end - blockMinutes : now - Number(range)
+  const visible = forecast
+    ? { mag: forecastInputs(mag, forecast), plasma: forecastInputs(plasma, forecast) }
+    : { mag: readingsInWindow(mag, start, end), plasma: readingsInWindow(plasma, start, end) }
+  const readings = [...visible.mag, ...visible.plasma].sort((a, b) => a.minute - b.minute)
+  const selectedIndex = readings.findIndex((sample) => sample.event_id === selectedId)
+  const activeIndex = selectedIndex < 0 ? readings.length - 1 : selectedIndex
+  const selected = readings[activeIndex]
+  const kindLabel = selected?.kind === 'mag' ? 'Pole magnetyczne' : 'Plazma'
 
   return (
     <div className="measurements-view">
       <Panel title="Zakres pomiarów" icon="clock" className="measurement-controls"
-        action={<span className="muted">{timeRange(start, end)}</span>}>
+        action={<span className="muted">{timeRange(start, end, Boolean(forecast))}</span>}>
+        {requestedBlock && !block && <p className="empty-state">Ten blok prognozy nie jest dostępny w wybranym scenariuszu.</p>}
         <div className="range-controls">
-          <label className="select-field"><span id="measurement-range-label">Zakres</span>
-            <select aria-labelledby="measurement-range-label" value={range} onChange={(event) => { setRange(event.target.value); setSelectedMinute(undefined) }}>
-              {block !== undefined && <option value="block">Okno wejściowe prognozy</option>}
+          <label className="select-field">Zakres
+            <select value={range} onChange={(event) => { setRange(event.target.value); setSelectedId(undefined) }}>
+              {block && <option value="block">Okno wejściowe prognozy</option>}
               <option value="60">Ostatnia godzina</option>
               <option value="180">Ostatnie 3 godziny</option>
               <option value="360">Ostatnie 6 godzin</option>
             </select>
           </label>
           {selected && (
-            <label className="sample-picker">Czas próbki <Time minute={selected.minute} />
-              <input aria-label="Wybierz próbkę" aria-valuetext={`${time(selected.minute)} UTC`} type="range"
-                min={0} max={visible.length - 1} value={activeIndex}
-                onChange={(event) => setSelectedMinute(visible[Number(event.target.value)].minute)} />
+            <label className="sample-picker">Czas próbki <Time minute={selected.minute} seconds />
+              <input aria-label="Wybierz próbkę" aria-valuetext={`${kindLabel}, ${time(selected.minute, true)} UTC`} type="range"
+                min={0} max={readings.length - 1} value={activeIndex}
+                onChange={(event) => setSelectedId(readings[Number(event.target.value)].event_id)} />
             </label>
           )}
         </div>
         {selected ? (
           <dl className="sample-details">
-            <div><dt>Źródło</dt><dd>{source}</dd></div>
-            <div><dt>Czas pomiaru</dt><dd><Time minute={selected.minute} /></dd></div>
-            <div><dt>Czas odbioru</dt><dd>{metricKeys.every((metric) => selected.values[metric] === null) ? 'Brak próbki' : <Time minute={selected.received} />}</dd></div>
+            <div><dt>Rodzaj</dt><dd>{kindLabel}</dd></div>
+            <div><dt>Źródło</dt><dd>{selected.source}</dd></div>
+            <div><dt>Czas pomiaru</dt><dd><Time minute={selected.minute} withDate seconds /></dd></div>
+            <div><dt>Czas odbioru</dt><dd><Time minute={selected.received} withDate seconds /></dd></div>
+            {selected.quality !== 0 && selected.quality !== null && <div><dt>Jakość</dt><dd>Odrzucony pomiar ({selected.quality})</dd></div>}
+            {selected.is_simulated && <div><dt>Symulacja</dt><dd>{selected.run_id}</dd></div>}
           </dl>
         ) : <p className="empty-state">Brak próbek w wybranym zakresie.</p>}
       </Panel>
-      {metricKeys.map((metric) => (
-        <Panel key={metric} title={`${metrics[metric].name} [${metrics[metric].unit}]`} icon={metricIcons[metric]} className="chart-panel"
-          action={<span className="value-tag">{selected?.values[metric] == null ? 'Brak pomiaru' : `${measurement(selected.values[metric], metric)} [${metrics[metric].unit}]`}</span>}>
-          <Chart samples={visible} metric={metric} start={start} end={end} selected={selected} />
-        </Panel>
-      ))}
+      {metricKeys.map((metric) => {
+        const kind = metric === 'bz' ? 'mag' : 'plasma'
+        const active = selected?.kind === kind ? selected : undefined
+        const value = metricValue(active, metric)
+        return (
+          <Panel key={metric} title={`${metrics[metric].name} [${metrics[metric].unit}]`} icon={metricIcons[metric]} className="chart-panel"
+            action={active && <span className="value-tag">{value === null ? 'Brak wartości' : `${measurement(value, metric)} [${metrics[metric].unit}]`}</span>}>
+            <Chart samples={visible[kind]} metric={metric} start={start} end={end} gapAfterMinutes={latest.staleAfterMinutes} selected={active} />
+          </Panel>
+        )
+      })}
     </div>
   )
 }

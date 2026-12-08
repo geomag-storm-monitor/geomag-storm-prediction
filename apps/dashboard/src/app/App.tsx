@@ -3,7 +3,7 @@ import { DemoControls } from '../components/DemoControls'
 import { Icon, type IconName } from '../components/Icon'
 import { Time } from '../components/Time'
 import { useDemoDashboard } from '../data/useDemoDashboard'
-import { forecastBlockId } from '../lib/navigation'
+import { resolveForecastBlock } from '../lib/navigation'
 import { History } from '../views/History'
 import { Measurements } from '../views/Measurements'
 import { Overview } from '../views/Overview'
@@ -21,14 +21,14 @@ function readRoute() {
   const [path, query] = window.location.hash.slice(2).split('?')
   const view = viewKeys.find((key) => key === path) ?? 'przeglad'
   const block = new URLSearchParams(query).get('blok')
-  return { view, block: block === null ? undefined : Number(block) }
+  return { view, block }
 }
 
 export default function App() {
   const [route, setRoute] = useState(readRoute)
   const main = useRef<HTMLElement>(null)
   const { data, scenario, active, finished, changeScenario, togglePlayback, restart } = useDemoDashboard()
-  const block = data.forecasts.find(({ start }) => forecastBlockId(start) === route.block)?.start
+  const block = resolveForecastBlock(data.forecasts, route.block)
   const view = views[route.view]
 
   useEffect(() => {
@@ -58,8 +58,8 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-title"><Icon name={view.icon} />{view.label}</div>
         <div className="topbar-status">
-          <span className="demo-badge"><i aria-hidden="true" />DEMO · dane symulowane</span>
-          <span className="topbar-clock" title="Czas symulacji"><Icon name="clock" /><Time minute={data.now} /></span>
+          <span className="demo-badge"><i aria-hidden="true" />Dane demo</span>
+          <span className="topbar-clock" title="Czas scenariusza"><Icon name="clock" /><Time minute={data.now} /></span>
         </div>
       </header>
       <main className="workspace" id="main" tabIndex={-1} ref={main}>
@@ -68,9 +68,9 @@ export default function App() {
         </div>
         <DemoControls scenario={scenario} active={active} finished={finished} onScenarioChange={changeScenario}
           onToggle={togglePlayback} onRestart={restart} />
-        <div className="view" key={`${route.view}:${block ?? ''}`}>
+        <div className="view" key={`${route.view}:${scenario}:${route.block ?? ''}`}>
           {route.view === 'przeglad' && <Overview {...data} />}
-          {route.view === 'pomiary' && <Measurements samples={data.samples} now={data.now} source={data.source} block={block} />}
+          {route.view === 'pomiary' && <Measurements {...data} block={block} requestedBlock={route.block !== null} />}
           {route.view === 'historia' && <History {...data} block={block} />}
         </div>
       </main>
