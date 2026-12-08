@@ -1,0 +1,12 @@
+{
+  "schema_version": "measurement-v1",
+  "event_id": "SOLAR1:mag:2026-12-07T22:56:00Z:live",
+  "kind": "mag",
+  "measurement_time_utc": "2026-12-07T22:56:00Z",
+  "received_at_utc": "2026-12-07T22:58:10Z",
+  "source": "SOLAR1",
+  "bz_gsm_nt": 2.12,
+  "quality": 0,
+  "is_simulated": false,
+  "run_id": null
+}

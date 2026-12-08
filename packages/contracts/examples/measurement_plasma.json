@@ -1,0 +1,13 @@
+{
+  "schema_version": "measurement-v1",
+  "event_id": "SOLAR1:plasma:2026-12-07T22:55:00Z:live",
+  "kind": "plasma",
+  "measurement_time_utc": "2026-12-07T22:55:00Z",
+  "received_at_utc": "2026-12-07T22:58:10Z",
+  "source": "SOLAR1",
+  "speed_km_s": 501.9,
+  "density_cm3": 0.79,
+  "quality": 0,
+  "is_simulated": false,
+  "run_id": null
+}

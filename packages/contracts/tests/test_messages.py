@@ -1,0 +1,112 @@
+import json
+import unittest
+from datetime import datetime
+from pathlib import Path
+
+from pyspark.sql import SparkSession, functions as F
+
+from packages.contracts.src import kp, messages
+from packages.features.src.kp import summarize_bz, summarize_minutes
+
+EXAMPLES = Path(__file__).parents[1] / "examples"
+
+
+def example(name):
+    return json.loads((EXAMPLES / f"{name}.json").read_text(encoding="utf-8"))
+
+
+class MessageContractTest(unittest.TestCase):
+    def test_examples_are_valid(self):
+        for name in ("measurement_mag", "measurement_plasma", "measurement_simulated_mag"):
+            with self.subTest(name):
+                messages.validate_measurement(example(name))
+        for name in ("forecast", "forecast_above_threshold", "forecast_simulated",
+                     "forecast_insufficient_data"):
+            with self.subTest(name):
+                messages.validate_forecast(example(name))
+
+    def test_other_json_values_are_rejected_with_value_error(self):
+        for value in (None, 1, "mag", [], [example("measurement_mag")]):
+            for validate in (messages.validate_measurement, messages.validate_forecast):
+                with self.subTest(value=value), self.assertRaises(ValueError):
+                    validate(value)
+        with self.assertRaises(ValueError):
+            messages.validate_measurement({**example("measurement_mag"), "kind": ["mag"]})
+
+    def test_features_match_the_training_contract(self):
+        training = {field for pair in kp.MINUTE_VALUES.values() for field in pair} | set(kp.BZ_FEATURES)
+        self.assertEqual({*messages.FEATURE_COUNTS, *messages.FEATURE_VALUES}, training)
+        self.assertEqual(messages.BLOCK, kp.BLOCK)
+
+    def test_invalid_measurements_are_rejected(self):
+        for change in (
+            {"measurement_time_utc": "2026-12-07T22:56:00"},  # no UTC marker
+            {"bz_gsm_nt": float("nan")},
+            {"speed_km_s": 400.0},  # a plasma value in a magnetic field message
+            {"is_simulated": True},  # a real source marked as simulated
+            {"run_id": "demo-storm-1"},
+            {"event_id": "SOLAR1:mag:2026-12-07T22:55:00Z:live"},
+        ):
+            with self.subTest(change), self.assertRaises(ValueError):
+                messages.validate_measurement({**example("measurement_mag"), **change})
+
+    def test_a_missing_forecast_is_not_a_zero_probability(self):
+        missing = example("forecast_insufficient_data")
+        with self.assertRaises(ValueError):
+            messages.validate_forecast({**missing, "probability_g1_plus": 0.0, "above_threshold": False})
+
+    def test_invalid_forecasts_are_rejected(self):
+        for change in (
+            {"above_threshold": True},
+            {"forecast_time_utc": "2026-12-08T01:00:00Z"},
+            {"sources": ["simulator"]},
+            {"sources": []},
+        ):
+            with self.subTest(change), self.assertRaises(ValueError):
+                messages.validate_forecast({**example("forecast"), **change})
+
+
+class MeasurementFeatureTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = (SparkSession.builder.master("local[1]").appName("Message contract test")
+                     .config("spark.sql.session.timeZone", "UTC").config("spark.ui.enabled", "false")
+                     .getOrCreate())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.spark.stop()
+
+    def test_measurement_messages_feed_the_shared_features(self):
+        """Separate mag and plasma messages work with the training feature functions."""
+        rows = []
+        for name in ("measurement_mag", "measurement_plasma"):
+            message = example(name)
+            rows.append((
+                message["measurement_time_utc"], message["received_at_utc"],
+                *[message.get(field) for field in kp.MINUTE_VALUES],
+            ))
+        text_schema = "measurement_time_utc STRING, received_at_utc STRING, " + ", ".join(
+            f"{field} DOUBLE" for field in kp.MINUTE_VALUES
+        )
+        table = self.spark.createDataFrame(rows, text_schema)
+        for column in ("measurement_time_utc", "received_at_utc"):
+            table = table.withColumn(column, F.to_timestamp(column))
+        self.assertEqual(table.schema.names, kp.MEASUREMENT_SCHEMA.names)
+
+        end = F.unix_seconds("forecast_time_utc").alias("end")
+        base = summarize_minutes(table).select(end, "*").collect()
+        bz = summarize_bz(table).select(end, "*").collect()
+        expected_end = int(datetime.fromisoformat("2026-12-08T00:00:00+00:00").timestamp())
+        self.assertEqual([row.end for row in base], [expected_end])
+        self.assertEqual(
+            (base[0].bz_gsm_mean_nt, base[0].speed_mean_km_s, base[0].density_mean_cm3),
+            (2.12, 501.9, 0.79),
+        )
+        self.assertEqual((base[0].bz_minutes, base[0].speed_minutes), (1, 1))
+        # 22:56 is in the 21:00-00:00 window but before its last hour, which starts at 23:00.
+        self.assertEqual((bz[0].bz_recent_60_minutes, bz[0].bz_min_nt), (0, 2.12))
+
+
+if __name__ == "__main__":
+    unittest.main()
