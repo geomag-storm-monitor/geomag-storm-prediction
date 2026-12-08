@@ -4,6 +4,28 @@ import { adaptDashboard } from '../src/data/dashboardAdapter'
 import { demoResponses, initialMinute, recoveryMinute } from '../src/data/demo'
 import { currentForecast, forecastInputs, forecastStatus, metricValue, readingsInWindow, readingStatus } from '../src/data/selectors'
 
+it.each(['threshold', 'missing-bz', 'interruption'] as const)('uses contract provenance and event IDs in the %s scenario', (scenario) => {
+  const { measurements, forecasts } = demoResponses(scenario, initialMinute)
+  const runId = `dashboard-${scenario}`
+  expect(measurements.mag.length).toBeGreaterThan(0)
+  expect(measurements.plasma.length).toBeGreaterThan(0)
+  expect(forecasts.forecasts.length).toBeGreaterThan(0)
+
+  for (const record of [...measurements.mag, ...measurements.plasma]) {
+    expect(record).toMatchObject({
+      source: 'simulator', is_simulated: true, run_id: runId,
+      event_id: `simulator:${record.kind}:${record.measurement_time_utc}:${runId}`,
+    })
+  }
+
+  for (const forecast of forecasts.forecasts) {
+    expect(forecast).toMatchObject({
+      sources: ['simulator'], is_simulated: true, run_id: runId,
+      event_id: `${forecast.model_version}:${forecast.forecast_time_utc}:${runId}`,
+    })
+  }
+})
+
 describe('forecast scenarios', () => {
   it('distinguishes zero probability, insufficient data and an empty forecast list', () => {
     const { forecasts } = adaptDashboard(demoResponses('missing-bz', initialMinute))

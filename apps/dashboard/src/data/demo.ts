@@ -7,6 +7,7 @@ export const finalMinute = initialMinute + 30
 export const recoveryMinute = initialMinute + 16
 const staleAfterSeconds = contractExamples.latest.stale_after_seconds
 const blockStart = toMinute(contractExamples.forecasts.forecasts[0].forecast_time_utc)
+const simulatorSource = 'simulator'
 
 export const scenarios = {
   quiet: { name: 'Przykładowe odpowiedzi API' },
@@ -32,23 +33,24 @@ function simulatedSeries(scenario: Scenario) {
   const mag: MagneticMeasurement[] = []
   const plasma: PlasmaMeasurement[] = []
   const run_id = `dashboard-${scenario}`
-  const source = 'Lokalny scenariusz'
+  const fields = { schema_version: 'measurement-v1', is_simulated: true, run_id, source: simulatorSource, quality: null } as const
   // Each stream has its own measurement and receipt times.
   for (let minute = blockStart - 12 * 60; minute < finalMinute; minute++) {
     if (scenario === 'interruption' && minute >= blockStart - 70 && minute < recoveryMinute - 1) continue
     const swing = Math.sin((minute - blockStart) / 8)
     const storm = scenario === 'threshold' ? Math.min(1, Math.max(0, (minute - blockStart + 180) / 150)) : 0
-    const fields = { schema_version: 'measurement-v1', is_simulated: true, run_id, source, quality: null } as const
     if (scenario !== 'missing-bz' || minute < blockStart - 70) {
+      const measurementTime = timestamp(minute)
       mag.push({
-        ...fields, kind: 'mag', event_id: `${run_id}:mag:${minute}`,
-        measurement_time_utc: timestamp(minute), received_at_utc: timestamp(minute + 1),
+        ...fields, kind: 'mag', event_id: `${simulatorSource}:mag:${measurementTime}:${run_id}`,
+        measurement_time_utc: measurementTime, received_at_utc: timestamp(minute + 1),
         bz_gsm_nt: -2.6 + 2.5 * swing - 9 * storm,
       })
     }
+    const plasmaTime = timestamp(minute - 0.5)
     plasma.push({
-      ...fields, kind: 'plasma', event_id: `${run_id}:plasma:${minute}`,
-      measurement_time_utc: timestamp(minute - 0.5), received_at_utc: timestamp(minute + 1.5),
+      ...fields, kind: 'plasma', event_id: `${simulatorSource}:plasma:${plasmaTime}:${run_id}`,
+      measurement_time_utc: plasmaTime, received_at_utc: timestamp(minute + 1.5),
       speed_km_s: 425 + 27 * swing + 160 * storm,
       density_cm3: 6.1 + 1.8 * swing + 4 * storm,
     })
@@ -85,7 +87,7 @@ function simulatedForecasts(scenario: Scenario, now: number): ForecastRecord[] {
     const common = {
       ...record, run_id, is_simulated: true as const,
       event_id: `${record.model_version}:${record.forecast_time_utc}:${run_id}`,
-      sources: ['Lokalny scenariusz'],
+      sources: [simulatorSource],
       is_current: now < toMinute(record.target_end_utc),
     }
     if (index === 0 && scenario !== 'threshold') {
