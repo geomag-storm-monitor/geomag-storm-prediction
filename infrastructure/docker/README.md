@@ -1,6 +1,6 @@
 # Run the project with Docker
 
-The container runs the historical ML flow and Jupyter. It uses Python 3.12, Java 17, and the pinned dependencies from `ml/training/requirements-kp.txt` and `ml/notebooks/requirements-kp-eda.txt`. The NOAA collector has its own image, `ingestion.Dockerfile`, started by the [local Compose configuration](../compose/README.md). The simulator, streaming, API, and dashboard applications under `apps/` are not implemented yet, so they have no containers.
+The container runs the historical ML flow and Jupyter. It uses Python 3.12, Java 17, and the pinned dependencies from `ml/training/requirements-kp.txt` and `ml/notebooks/requirements-kp-eda.txt`. The NOAA collector and the measurement consumer have their own images, `ingestion.Dockerfile` and `consumer.Dockerfile`, started by the [local Compose configuration](../compose/README.md). The simulator, streaming, HTTP API, and dashboard under `apps/` are not implemented yet, so they have no containers.
 
 ## Start
 

@@ -1,4 +1,4 @@
-# Local Kafka, collector, and PostgreSQL
+# Local Kafka, collector, consumer, and PostgreSQL
 
 Start Docker Desktop, then run these PowerShell commands from the repository root.
 
@@ -14,17 +14,17 @@ Every Compose command for this file needs it. Then start the services:
 docker compose -f infrastructure/compose/compose.yaml up -d --wait
 ```
 
-This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The first start builds the collector image. The containers start again with Docker Desktop until `stop` or `down`.
+This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The first start builds the collector and consumer images. The containers start again with Docker Desktop until `stop` or `down`.
 
-## Collector
+## Collector and consumer
 
-Rebuild after changing the code, because the image holds a copy of it:
+Rebuild after changing the code, because each image holds a copy of it:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml up -d --wait --build
 ```
 
-Follow its log, or stop only the collector:
+Follow a log, or stop one service. Use `consumer` instead of `ingestion` for the consumer:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml logs -f ingestion
@@ -58,7 +58,7 @@ The Compose file does not set retention, so Kafka's broker default applies: `log
 
 ## PostgreSQL
 
-PostgreSQL 18.7 has the database and user `geomag`. Connect from Windows at `127.0.0.1:5432` or from another service on the Compose network at `postgres:5432`. The `measurements` table is defined in [schema.sql](../../apps/api/src/schema.sql); no service creates or fills it yet.
+PostgreSQL 18.7 has the database and user `geomag`. Connect from Windows at `127.0.0.1:5432` or from another service on the Compose network at `postgres:5432`. The `measurements` table is defined in [schema.sql](../../apps/api/src/schema.sql); the `consumer` service creates and fills it.
 
 Open an SQL prompt, and leave it with `\q`:
 

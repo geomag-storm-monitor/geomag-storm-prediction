@@ -78,6 +78,24 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  consumer:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/consumer.Dockerfile
+    environment:
+      # Adresy Kafki i PostgreSQL wewnątrz sieci Dockera.
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:19092"
+      PGHOST: "postgres"
+      PGUSER: "geomag"
+      PGDATABASE: "geomag"
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Copy infrastructure/compose/.env.example to .env first}"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   kafka-data:
   postgres-data:
