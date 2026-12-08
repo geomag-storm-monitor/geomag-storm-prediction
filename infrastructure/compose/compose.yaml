@@ -6,18 +6,37 @@ services:
     ports:
       - "127.0.0.1:9092:9092"
     environment:
+      # Stały identyfikator klastra, zapisywany razem z danymi.
       CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
+      # Numer tego węzła w klastrze.
       KAFKA_NODE_ID: "1"
+      # Jeden proces przechowuje wiadomości (broker) i zarządza klastrem (controller).
       KAFKA_PROCESS_ROLES: "broker,controller"
+      # Kto zarządza klastrem: numer_węzła@adres:port.
       KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:29093"
+      # Który z listenerów poniżej służy do zarządzania.
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      # Porty, na których Kafka nasłuchuje: HOST dla Windows, INTERNAL dla kontenerów, CONTROLLER dla zarządzania.
       KAFKA_LISTENERS: "HOST://:9092,INTERNAL://:19092,CONTROLLER://:29093"
+      # Adresy, które Kafka podaje klientom do dalszego łączenia.
       KAFKA_ADVERTISED_LISTENERS: "HOST://127.0.0.1:9092,INTERNAL://kafka:19092"
+      # PLAINTEXT: bez szyfrowania i logowania.
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "HOST:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      # Którym listenerem brokery rozmawiają między sobą.
       KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      # Liczba kopii tematu z pozycjami odczytu consumerów; 1, bo broker jest jeden.
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      # Liczba kopii tematu ze stanem transakcji.
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      # Ile aktualnych kopii stanu transakcji musi działać, aby przyjąć zapis.
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      # Liczba kopii tematu dla trybu kolejkowego (share groups).
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: "1"
+      # Ile aktualnych kopii tego tematu musi działać, aby przyjąć zapis.
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: "1"
+      # Nowa grupa consumerów startuje od razu, bez czekania na kolejnych.
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      # Katalog w kontenerze, w którym Kafka trzyma wiadomości.
       KAFKA_LOG_DIRS: "/var/lib/kafka/data"
     volumes:
       - kafka-data:/var/lib/kafka/data

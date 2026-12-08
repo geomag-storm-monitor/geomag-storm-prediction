@@ -16,7 +16,11 @@ docker compose -f infrastructure/compose/compose.yaml exec -T kafka /opt/kafka/b
 docker compose -f infrastructure/compose/compose.yaml exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:19092 --topic smoke-test --from-beginning --max-messages 1 --timeout-ms 10000
 ```
 
-The consumer should print `kafka-smoke-test`.
+The consumer should print `kafka-smoke-test`. Windows PowerShell can add a UTF-8 byte order mark to piped text, which this check tolerates and a JSON parser may not. Do not send JSON messages through this pipe.
+
+## Retention
+
+The Compose file does not set retention, so Kafka's broker default applies: `log.retention.hours=168` (7 days). Kafka deletes whole log segments, so a message can stay longer. Keep longer history outside Kafka. The running broker reports this value, with `log.roll.hours=168` and no size limit.
 
 ## Stop Kafka
 
