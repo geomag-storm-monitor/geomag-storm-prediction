@@ -58,7 +58,7 @@ The Compose file does not set retention, so Kafka's broker default applies: `log
 
 ## PostgreSQL
 
-PostgreSQL 18.7 has the database and user `geomag`. Connect from Windows at `127.0.0.1:5432` or from another service on the Compose network at `postgres:5432`. Nothing writes to it yet.
+PostgreSQL 18.7 has the database and user `geomag`. Connect from Windows at `127.0.0.1:5432` or from another service on the Compose network at `postgres:5432`. The `measurements` table is defined in [schema.sql](../../apps/api/src/schema.sql); no service creates or fills it yet.
 
 Open an SQL prompt, and leave it with `\q`:
 
