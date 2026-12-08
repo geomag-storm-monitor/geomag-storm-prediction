@@ -1,0 +1,5 @@
+# Send only the collector and the message contract to the build.
+**
+!apps/ingestion/requirements.txt
+!apps/ingestion/src/*.py
+!packages/contracts/src/messages.py
