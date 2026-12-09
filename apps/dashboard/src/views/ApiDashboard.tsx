@@ -85,7 +85,6 @@ function ApiForecasts({ overview, runId, block }: { overview: boolean; runId?: s
     <>
       <Panel title="Połączenie z API prognoz" icon="signal" className="api-forecast">
         <ApiRequestNotice label="Prognozy" storage="prognoz" result={result} />
-        <p className="forecast-disclaimer">Wyniki modelu aplikacji. Oficjalne ostrzeżenia publikuje NOAA SWPC.</p>
       </Panel>
       {overview ? (
         <div className="overview-grid">

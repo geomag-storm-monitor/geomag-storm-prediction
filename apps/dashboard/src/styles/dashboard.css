@@ -196,7 +196,6 @@ select { max-width: 100%; }
 .api-notice strong { display: block; }
 .api-notice span { color: var(--secondary); }
 .api-forecast { margin-bottom: 16px; }
-.forecast-disclaimer { margin: 0 16px 10px; color: var(--secondary); }
 .demo-controls .source { overflow-wrap: anywhere; min-width: 0; }
 .topbar-status { flex-wrap: wrap; justify-content: flex-end; }
 select:hover, .control-icon:hover { background: var(--subtle); border-color: var(--highlight); }
