@@ -1,6 +1,6 @@
 # API responses
 
-The format the API and the dashboard agree on. The [backend](../../apps/api/README.md) serves the measurement paths; `/forecasts` is not implemented yet. The [examples](examples/api/) contain illustrative values, not measurements or model outputs.
+The format the API and the dashboard agree on. The [backend](../../apps/api/README.md) serves these paths. The [examples](examples/api/) contain illustrative values, not measurements or model outputs.
 
 ## Common rules
 
@@ -47,7 +47,7 @@ Current and past forecasts. [Example](examples/api/forecasts.json)
 | `limit` | Number of 3-hour blocks, 1 to 100; default 8 |
 | `run_id` | Simulation run |
 
-`forecasts` lists `forecast-v1` records, newest `forecast_time_utc` first, each with one added field: `is_current`, true while `generated_at_utc` is before `target_end_utc`. The list is empty when no forecast has been received.
+`forecasts` lists `forecast-v1` records, newest `forecast_time_utc` first, each with one added field: `is_current`, true while `generated_at_utc` is before `target_end_utc`. The list has one record per block; if two model versions forecast a block, it is the one issued last. The list is empty when no forecast has been received.
 
 ## Client rules
 

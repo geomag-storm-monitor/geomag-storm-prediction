@@ -14,7 +14,7 @@ Every Compose command for this file needs it. Then start the services:
 docker compose -f infrastructure/compose/compose.yaml up -d --wait
 ```
 
-This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The `api` service serves the stored measurements. The [streaming](../../apps/streaming/README.md) service archives them and publishes a forecast for each 3-hour block to `solarwind.forecasts.v1`; nothing reads that topic yet. The first start builds the collector, backend, and streaming images. The containers start again with Docker Desktop until `stop` or `down`.
+This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The `api` service serves the stored measurements and forecasts. The [streaming](../../apps/streaming/README.md) service archives them and publishes a forecast for each 3-hour block to `solarwind.forecasts.v1`, which the consumer stores. The first start builds the collector, backend, and streaming images. The containers start again with Docker Desktop until `stop` or `down`.
 
 ## Model
 
@@ -48,7 +48,7 @@ To start only the broker, add `kafka` after `up -d --wait`.
 
 ## HTTP API
 
-Open <http://127.0.0.1:8000/api/v1/measurements/latest>, or <http://127.0.0.1:8000/docs> to try the parameters. The [paths and responses](../../packages/contracts/api.md) are documented with the contracts. The port is published only on this computer. The service is healthy once it can read the table, which the consumer creates.
+Open <http://127.0.0.1:8000/api/v1/measurements/latest> or <http://127.0.0.1:8000/api/v1/forecasts>, or <http://127.0.0.1:8000/docs> to try the parameters. The [paths and responses](../../packages/contracts/api.md) are documented with the contracts. The port is published only on this computer. The service is healthy once it can read the table, which the consumer creates.
 
 ## Kafka
 
@@ -70,7 +70,7 @@ The Compose file does not set retention, so Kafka's broker default applies: `log
 
 ## PostgreSQL
 
-PostgreSQL 18.7 has the database and user `geomag`. Connect from Windows at `127.0.0.1:5432` or from another service on the Compose network at `postgres:5432`. The `measurements` table is defined in [schema.sql](../../apps/api/src/schema.sql); the `consumer` service creates and fills it.
+PostgreSQL 18.7 has the database and user `geomag`. Connect from Windows at `127.0.0.1:5432` or from another service on the Compose network at `postgres:5432`. The `measurements` and `forecasts` tables are defined in [schema.sql](../../apps/api/src/schema.sql); the `consumer` service creates and fills them.
 
 Open an SQL prompt, and leave it with `\q`:
 

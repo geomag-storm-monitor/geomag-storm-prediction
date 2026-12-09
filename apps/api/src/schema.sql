@@ -21,3 +21,26 @@ CREATE TABLE IF NOT EXISTS measurements (
 
 -- The API reads one kind over a time range.
 CREATE INDEX IF NOT EXISTS measurements_kind_time ON measurements (kind, measurement_time_utc);
+
+-- One row per forecast-v1 message. A forecast is a model output, not an observation.
+CREATE TABLE IF NOT EXISTS forecasts (
+    event_id            text PRIMARY KEY,
+    schema_version      text NOT NULL,
+    forecast_time_utc   timestamptz NOT NULL,
+    target_end_utc      timestamptz NOT NULL,
+    issued_at_utc       timestamptz NOT NULL,
+    status              text NOT NULL CHECK (status IN ('forecast', 'insufficient_data')),
+    probability_g1_plus double precision,
+    threshold           double precision NOT NULL,
+    above_threshold     boolean,
+    model_version       text NOT NULL,
+    feature_version     text NOT NULL,
+    features            jsonb NOT NULL,  -- the 10 model inputs, as in the message
+    sources             text[] NOT NULL,
+    is_simulated        boolean NOT NULL,
+    run_id              text,
+    -- Without a forecast there is no probability, never a zero in its place.
+    CHECK ((status = 'forecast') = (probability_g1_plus IS NOT NULL)),
+    CHECK ((probability_g1_plus IS NULL) = (above_threshold IS NULL)),
+    CHECK (is_simulated = (run_id IS NOT NULL))
+);

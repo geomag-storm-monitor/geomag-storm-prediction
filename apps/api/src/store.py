@@ -1,4 +1,4 @@
-"""Store measurement messages in PostgreSQL.
+"""Store measurement and forecast messages in PostgreSQL.
 
 The functions take an open psycopg connection in autocommit mode.
 """
@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from packages.contracts.src import messages
 
@@ -20,6 +21,20 @@ INSERT INTO measurements (
 ) VALUES (
     %(event_id)s, %(schema_version)s, %(kind)s, %(measurement_time_utc)s, %(received_at_utc)s,
     %(source)s, %(quality)s, %(bz_gsm_nt)s, %(speed_km_s)s, %(density_cm3)s, %(is_simulated)s,
+    %(run_id)s
+)
+ON CONFLICT (event_id) DO NOTHING
+"""
+
+INSERT_FORECAST = """
+INSERT INTO forecasts (
+    event_id, schema_version, forecast_time_utc, target_end_utc, issued_at_utc, status,
+    probability_g1_plus, threshold, above_threshold, model_version, feature_version,
+    features, sources, is_simulated, run_id
+) VALUES (
+    %(event_id)s, %(schema_version)s, %(forecast_time_utc)s, %(target_end_utc)s,
+    %(issued_at_utc)s, %(status)s, %(probability_g1_plus)s, %(threshold)s, %(above_threshold)s,
+    %(model_version)s, %(feature_version)s, %(features)s, %(sources)s, %(is_simulated)s,
     %(run_id)s
 )
 ON CONFLICT (event_id) DO NOTHING
@@ -51,3 +66,14 @@ def save_measurement(connection, message):
     # A message carries only the values of its kind; the other columns stay empty.
     row = {"bz_gsm_nt": None, "speed_km_s": None, "density_cm3": None, **message}
     return connection.execute(INSERT_MEASUREMENT, row).rowcount == 1
+
+
+def save_forecast(connection, message):
+    """Insert one forecast. Return False if its event_id is already stored.
+
+    A repeated publication keeps the first forecast. Raise ValueError, without touching the
+    database, for a message that breaks the contract.
+    """
+    messages.validate_forecast(message)
+    row = {**message, "features": Jsonb(message["features"])}
+    return connection.execute(INSERT_FORECAST, row).rowcount == 1

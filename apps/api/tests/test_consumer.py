@@ -6,14 +6,19 @@ from pathlib import Path
 from unittest import mock
 
 from apps.api.src import consumer, store
+from packages.contracts.src import messages
 
-EXAMPLE = (Path(__file__).parents[3] / "packages" / "contracts" / "examples"
-           / "measurement_mag.json").read_bytes()
+EXAMPLES = Path(__file__).parents[3] / "packages" / "contracts" / "examples"
+EXAMPLE = (EXAMPLES / "measurement_mag.json").read_bytes()
+FORECAST = (EXAMPLES / "forecast.json").read_bytes()
 
 
 class FakeRecord:
-    def __init__(self, value=EXAMPLE, error=None):
-        self._value, self._error = value, error
+    def __init__(self, value=EXAMPLE, error=None, topic=messages.MEASUREMENT_TOPIC):
+        self._value, self._error, self._topic = value, error, topic
+
+    def topic(self):
+        return self._topic
 
     def value(self):
         return self._value
@@ -72,6 +77,25 @@ class StoreNextTest(unittest.TestCase):
                 # The real save function rejects these before it needs a connection.
                 outcome = consumer.store_next(FakeConsumer(FakeRecord(value), events), None)
                 self.assertEqual((outcome, events), ("rejected", ["commit"]))
+
+    def test_each_topic_is_saved_with_its_own_function(self):
+        for topic, value, expected in (
+            (messages.MEASUREMENT_TOPIC, EXAMPLE, "save_measurement"),
+            (messages.FORECAST_TOPIC, FORECAST, "save_forecast"),
+        ):
+            both = mock.patch.multiple(store, save_measurement=mock.DEFAULT, save_forecast=mock.DEFAULT)
+            with self.subTest(topic=topic), both as saves:
+                record = FakeRecord(value, topic=topic)
+                self.assertEqual(consumer.store_next(FakeConsumer(record, []), None), "stored")
+                self.assertEqual({name: save.called for name, save in saves.items()},
+                                 {name: name == expected for name in saves})
+
+    def test_an_unusable_forecast_is_skipped_and_committed(self):
+        events = []
+        record = FakeRecord(EXAMPLE, topic=messages.FORECAST_TOPIC)  # a measurement is no forecast
+        with self.assertLogs("consumer", "WARNING"):
+            outcome = consumer.store_next(FakeConsumer(record, events), None)
+        self.assertEqual((outcome, events), ("rejected", ["commit"]))
 
     def test_nothing_is_committed_without_a_message(self):
         self.assertEqual(self.handle(None), (None, []))

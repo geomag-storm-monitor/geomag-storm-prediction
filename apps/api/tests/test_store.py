@@ -1,4 +1,4 @@
-"""Tests of measurement storage."""
+"""Tests of measurement and forecast storage."""
 
 import unittest
 from datetime import datetime, timezone
@@ -12,6 +12,11 @@ class InvalidMessageTest(unittest.TestCase):
         message = {**example("measurement_mag"), "kind": "dust"}
         with self.assertRaises(ValueError):
             store.save_measurement(None, message)  # None would fail if it were used
+
+    def test_an_invalid_forecast_does_not_reach_the_database(self):
+        message = {**example("forecast"), "probability_g1_plus": 2}
+        with self.assertRaises(ValueError):
+            store.save_forecast(None, message)
 
 
 class DatabaseTest(DatabaseTestCase):
@@ -52,6 +57,40 @@ class DatabaseTest(DatabaseTestCase):
         with self.assertRaises(psycopg.DataError):
             store.save_measurement(self.connection, {**example("measurement_mag"), "quality": 10 ** 12})
         self.assertTrue(store.save_measurement(self.connection, example("measurement_mag")))
+
+
+class ForecastDatabaseTest(DatabaseTestCase):
+    def rows(self, columns):
+        return self.connection.execute(
+            f"SELECT {columns} FROM forecasts ORDER BY event_id"
+        ).fetchall()
+
+    def test_every_kind_of_forecast_is_stored_unchanged(self):
+        columns = ("status", "probability_g1_plus", "threshold", "above_threshold",
+                   "features", "sources", "is_simulated", "run_id")
+        names = ("forecast", "forecast_above_threshold", "forecast_insufficient_data",
+                 "forecast_simulated")
+        for name in names:
+            self.assertTrue(store.save_forecast(self.connection, example(name)))
+        stored = {row[0]: row[1:] for row in self.rows("event_id, " + ", ".join(columns))}
+        self.assertEqual(len(stored), len(names))
+        for name in names:
+            message = example(name)
+            self.assertEqual(stored[message["event_id"]],
+                             tuple(message[column] for column in columns), name)
+
+    def test_a_forecast_without_sources_is_stored(self):
+        message = {**example("forecast_insufficient_data"), "sources": []}
+        self.assertTrue(store.save_forecast(self.connection, message))
+        self.assertEqual(self.rows("sources"), [([],)])
+
+    def test_a_repeated_publication_keeps_the_first_forecast(self):
+        first = example("forecast")
+        later = {**first, "issued_at_utc": "2026-12-08T01:00:00Z"}
+        self.assertTrue(store.save_forecast(self.connection, first))
+        self.assertFalse(store.save_forecast(self.connection, later))
+        expected = datetime.strptime(first["issued_at_utc"], "%Y-%m-%dT%H:%M:%SZ")
+        self.assertEqual(self.rows("issued_at_utc"), [(expected.replace(tzinfo=timezone.utc),)])
 
 
 if __name__ == "__main__":
