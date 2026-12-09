@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The offline Spark jobs build the Kp training table from NOAA DSCOVR and GFZ inputs, compare classifiers, and evaluate a frozen model. A local Compose configuration runs Kafka, the NOAA collector, PostgreSQL, the consumer that stores measurements, the HTTP API that serves them, and Spark Structured Streaming that archives measurements and publishes a forecast for each 3-hour block. The simulator and the handling of forecasts in the API are planned. [Kp data and evaluation](docs/data/kp-evaluation-data.md) · [Kp classifier](docs/data/kp-classifier.md)
+The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The offline Spark jobs build the Kp training table from NOAA DSCOVR and GFZ inputs, compare classifiers, and evaluate a frozen model. A local Compose configuration runs Kafka, the NOAA collector, PostgreSQL, Spark Structured Streaming that archives measurements and publishes a forecast for each 3-hour block, the consumer that stores measurements and forecasts, and the HTTP API that serves them. The simulator is planned. [Kp data and evaluation](docs/data/kp-evaluation-data.md) · [Kp classifier](docs/data/kp-classifier.md)
 
 ## Data flow
 

@@ -3,7 +3,7 @@
 import json
 import os
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 from fastapi.testclient import TestClient
@@ -13,7 +13,7 @@ from apps.api.tests.support import EXAMPLES, DatabaseTestCase, example
 from packages.contracts.src import messages
 
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
-PATHS = ("/api/v1/measurements", "/api/v1/measurements/latest")
+PATHS = ("/api/v1/measurements", "/api/v1/measurements/latest", "/api/v1/forecasts")
 
 
 def mag(time):
@@ -22,6 +22,21 @@ def mag(time):
         **example("measurement_mag"),
         "event_id": messages.measurement_event_id("SOLAR1", "mag", measured),
         "measurement_time_utc": measured,
+    }
+
+
+def block(hour, model="kp-g1-v1", issued_after=1, run_id=None, day=8):
+    """A forecast for the block starting at this hour of a day in December 2026."""
+    start = datetime(2026, 12, day, hour, tzinfo=timezone.utc)
+    text = start.strftime(messages.TIME_FORMAT)
+    return {
+        **example("forecast_simulated" if run_id else "forecast"),
+        "event_id": messages.forecast_event_id(model, text, run_id),
+        "forecast_time_utc": text,
+        "target_end_utc": (start + timedelta(hours=3)).strftime(messages.TIME_FORMAT),
+        "issued_at_utc": (start + timedelta(minutes=issued_after)).strftime(messages.TIME_FORMAT),
+        "model_version": model,
+        "run_id": run_id,
     }
 
 
@@ -47,6 +62,9 @@ class ErrorTest(unittest.TestCase):
         ):
             with self.subTest(query):
                 self.assertEqual(client.get(f"{PATHS[0]}?{query}").status_code, 422)
+        for query in ("limit=0", "limit=101", "limit=all", "run_id=a:b"):
+            with self.subTest(query):
+                self.assertEqual(client.get(f"{PATHS[2]}?{query}").status_code, 422)
 
     def test_an_unreachable_database_gives_503(self):
         client = TestClient(api.app)
@@ -103,8 +121,44 @@ class ResponseTest(DatabaseTestCase):
         self.assertEqual(body["stale_after_seconds"], 600)
         self.assertEqual(body["plasma"], {"measurement": None, "is_stale": True})
 
+    def save_forecasts(self, *batch):
+        for message in batch:
+            store.save_forecast(self.connection, message)
+
+    def test_forecasts_come_newest_first_and_only_the_open_block_is_current(self):
+        self.save_forecasts(block(6), block(12), block(9))
+        body = self.get(PATHS[2])
+        self.assertEqual(body.keys(), contract("forecasts").keys())
+        # At 12:00 the 09:00 block has just ended and the 12:00 block has begun.
+        self.assertEqual(body["forecasts"], [
+            {**block(12), "is_current": True},
+            {**block(9), "is_current": False},
+            {**block(6), "is_current": False},
+        ])
+
+    def test_limit_counts_blocks(self):
+        self.save_forecasts(block(6), block(9), block(9, model="newer", issued_after=2), block(12))
+        found = self.get(f"{PATHS[2]}?limit=2")["forecasts"]
+        self.assertEqual([(f["forecast_time_utc"][11:13], f["model_version"]) for f in found],
+                         [("12", "kp-g1-v1"), ("09", "newer")])
+
+    def test_the_default_limit_is_eight_blocks(self):
+        self.save_forecasts(block(21, day=7), *(block(hour) for hour in range(0, 24, 3)))
+        self.assertEqual(len(self.get(PATHS[2])["forecasts"]), 8)
+        self.assertEqual(len(self.get(f"{PATHS[2]}?limit=100")["forecasts"]), 9)
+
+    def test_forecasts_of_a_run_are_separate(self):
+        simulated = block(9, run_id="demo")
+        self.save_forecasts(block(12), simulated)
+        found = self.get(f"{PATHS[2]}?run_id=demo")["forecasts"]
+        self.assertEqual(found, [{**simulated, "is_current": False}])
+        self.assertEqual(len(self.get(PATHS[2])["forecasts"]), 1)
+
+    def test_no_forecast_gives_an_empty_list(self):
+        self.assertEqual(self.get(PATHS[2])["forecasts"], [])
+
     def test_a_missing_table_gives_503(self):
-        self.connection.execute("DROP TABLE measurements")
+        self.connection.execute("DROP TABLE measurements, forecasts")
         for path in PATHS:
             with self.subTest(path):
                 self.assertEqual(self.client.get(path).status_code, 503)

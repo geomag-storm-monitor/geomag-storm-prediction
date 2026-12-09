@@ -14,7 +14,7 @@ Every Compose command for this file needs it. Then start the services:
 docker compose -f infrastructure/compose/compose.yaml up -d --wait
 ```
 
-This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The `api` service serves the stored measurements. The [streaming](../../apps/streaming/README.md) service archives them and publishes a forecast for each 3-hour block to `solarwind.forecasts.v1`; the consumer stores it, and the API does not serve it yet. The first start builds the collector, backend, and streaming images. The containers start again with Docker Desktop until `stop` or `down`.
+This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The `api` service serves the stored measurements and forecasts. The [streaming](../../apps/streaming/README.md) service archives them and publishes a forecast for each 3-hour block to `solarwind.forecasts.v1`, which the consumer stores. The first start builds the collector, backend, and streaming images. The containers start again with Docker Desktop until `stop` or `down`.
 
 ## Model
 
@@ -48,7 +48,7 @@ To start only the broker, add `kafka` after `up -d --wait`.
 
 ## HTTP API
 
-Open <http://127.0.0.1:8000/api/v1/measurements/latest>, or <http://127.0.0.1:8000/docs> to try the parameters. The [paths and responses](../../packages/contracts/api.md) are documented with the contracts. The port is published only on this computer. The service is healthy once it can read the table, which the consumer creates.
+Open <http://127.0.0.1:8000/api/v1/measurements/latest> or <http://127.0.0.1:8000/api/v1/forecasts>, or <http://127.0.0.1:8000/docs> to try the parameters. The [paths and responses](../../packages/contracts/api.md) are documented with the contracts. The port is published only on this computer. The service is healthy once it can read the table, which the consumer creates.
 
 ## Kafka
 

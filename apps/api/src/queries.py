@@ -1,4 +1,4 @@
-"""Read stored measurements back as measurement-v1 messages.
+"""Read stored measurements and forecasts back as their messages.
 
 Without a run_id only real data is returned, with it only that simulation run.
 The functions take an open psycopg connection.
@@ -23,6 +23,13 @@ NEWEST = SELECT_MEASUREMENTS + """
 ORDER BY measurement_time_utc DESC, received_at_utc DESC
 LIMIT 1
 """
+# One forecast per block: if two model versions forecast a block, the one issued last.
+FORECASTS = """
+SELECT DISTINCT ON (forecast_time_utc) * FROM forecasts
+WHERE run_id IS NOT DISTINCT FROM %(run_id)s
+ORDER BY forecast_time_utc DESC, issued_at_utc DESC
+LIMIT %(limit)s
+"""
 
 
 def measurements_between(connection, kind, start, end, run_id=None):
@@ -36,9 +43,14 @@ def latest_measurement(connection, kind, run_id=None):
     return found[0] if found else None
 
 
-def _read(connection, query, parameters):
+def latest_forecasts(connection, limit, run_id=None):
+    """Return the forecasts of at most limit blocks, newest block first."""
+    return _read(connection, FORECASTS, {"limit": limit, "run_id": run_id}, _to_forecast)
+
+
+def _read(connection, query, parameters, convert=None):
     rows = connection.cursor(row_factory=dict_row).execute(query, parameters).fetchall()
-    return [_to_message(row) for row in rows]
+    return [(convert or _to_message)(row) for row in rows]
 
 
 def _to_message(row):
@@ -46,5 +58,16 @@ def _to_message(row):
     fields = (*messages.MEASUREMENT_FIELDS, *messages.VALUE_FIELDS[row["kind"]])
     message = {field: row[field] for field in fields}
     for field in ("measurement_time_utc", "received_at_utc"):
-        message[field] = message[field].astimezone(timezone.utc).strftime(messages.TIME_FORMAT)
+        message[field] = _utc_text(message[field])
     return message
+
+
+def _to_forecast(row):
+    message = {field: row[field] for field in messages.FORECAST_FIELDS}
+    for field in ("forecast_time_utc", "target_end_utc", "issued_at_utc"):
+        message[field] = _utc_text(message[field])
+    return message
+
+
+def _utc_text(time):
+    return time.astimezone(timezone.utc).strftime(messages.TIME_FORMAT)

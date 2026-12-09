@@ -1,6 +1,6 @@
 # Geomagnetic storm prediction
 
-A project for analyzing solar wind data and forecasting geomagnetic disturbances using a Lambda architecture. The historical ML flow, the live NOAA collector with a local Kafka broker, storage of its measurements in PostgreSQL, an HTTP API for them, and Spark streaming that publishes forecasts to Kafka run today; the simulator, forecasts in the API, and the live dashboard have not yet been implemented.
+A project for analyzing solar wind data and forecasting geomagnetic disturbances using a Lambda architecture. The historical ML flow, the live NOAA collector with a local Kafka broker, Spark streaming that publishes forecasts, storage of measurements and forecasts in PostgreSQL, and an HTTP API for both run today; the simulator and the live dashboard have not yet been implemented.
 
 - `apps/` — NOAA ingestion, simulator, streaming, API, and dashboard.
 - `ml/` — data exploration, model training, and evaluation.

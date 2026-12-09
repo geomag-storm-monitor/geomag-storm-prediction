@@ -1,4 +1,4 @@
-"""HTTP API for the stored measurements, as described in packages/contracts/api.md."""
+"""HTTP API for the stored measurements and forecasts, as described in packages/contracts/api.md."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -68,6 +68,20 @@ def latest_measurements(
         is_stale = message is None or now - _parse_time(message["measurement_time_utc"]) > STALE_AFTER
         body[kind] = {"measurement": message, "is_stale": is_stale}
     return body
+
+
+@app.get("/api/v1/forecasts")
+def forecasts(
+    limit: int = Query(8, ge=1, le=100),
+    run_id: str | None = RUN_ID,
+    connection=Depends(database),
+    now: datetime = Depends(current_time),
+):
+    found = queries.latest_forecasts(connection, limit, run_id)
+    for forecast in found:
+        # Still current while its block has not ended.
+        forecast["is_current"] = now < _parse_time(forecast["target_end_utc"])
+    return {"generated_at_utc": now.strftime(messages.TIME_FORMAT), "forecasts": found}
 
 
 def _parse_time(text):
