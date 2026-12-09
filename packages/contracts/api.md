@@ -61,5 +61,5 @@ Current and past forecasts. [Example](examples/api/forecasts.json)
 
 ## Open points
 
-- How a client learns the `run_id` of a simulation depends on the simulator.
+- The [simulator](../../apps/simulator/README.md) prints the `run_id` of a run. No endpoint lists runs.
 - No alert endpoint exists, because there are no alert messages yet.

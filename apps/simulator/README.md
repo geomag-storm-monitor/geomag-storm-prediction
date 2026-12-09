@@ -1,6 +1,6 @@
 # Simulator
 
-Publishes synthetic solar wind to `solarwind.measurements.v1`, marked `is_simulated: true` with `source: "simulator"` and a `run_id`. Streaming does not forecast simulation runs yet.
+Publishes synthetic solar wind to `solarwind.measurements.v1`, marked `is_simulated: true` with `source: "simulator"` and a `run_id`. [Streaming](../streaming/README.md) forecasts each complete run.
 
 | Scenario | Data | Forecast of `kp-g1-v1` |
 |---|---|---|
@@ -24,7 +24,7 @@ From the repository root, with the [local services](../../infrastructure/compose
 .venv\Scripts\python.exe -m apps.simulator.src.simulate storm
 ```
 
-It prints the `run_id` and the forecast block. Read the run at `/api/v1/measurements?run_id=<run_id>&end_utc=<block>`; real data is returned without `run_id` and never includes simulations. `--run-id`, `--seed`, `--bootstrap-servers`, and `--stdout` change the defaults. Publishing a run ID again for the same block adds nothing to the database.
+It prints the `run_id` and the forecast block. The forecast follows within about two minutes at `/api/v1/forecasts?run_id=<run_id>`. Read the measurements at `/api/v1/measurements?run_id=<run_id>&end_utc=<block>`; real data is returned without `run_id` and never includes simulations. `--run-id`, `--seed`, `--bootstrap-servers`, and `--stdout` change the defaults. Publishing a run ID again for the same block adds nothing to the database.
 
 Simulated measurements stay in Kafka, the database, and the streaming archive like real ones; the `run_id` tells them apart.
 
