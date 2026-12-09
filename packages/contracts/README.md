@@ -7,7 +7,7 @@
 | [examples/](examples/) | One JSON example per message case; the values are illustrative, not measurements or model outputs |
 | [api.md](api.md) | API responses for the dashboard, with examples in [examples/api/](examples/api/) |
 
-[Ingestion](../../apps/ingestion/README.md) publishes measurement messages, [streaming](../../apps/streaming/README.md) publishes forecasts, and the [API](../../apps/api/README.md) stores and serves both. The simulator is not implemented yet; for it these contracts describe the expected exchange.
+[Ingestion](../../apps/ingestion/README.md) publishes measurement messages, [streaming](../../apps/streaming/README.md) publishes forecasts, and the [API](../../apps/api/README.md) stores and serves both. The [simulator](../../apps/simulator/README.md) publishes simulated measurements.
 
 ## Topics
 
@@ -68,6 +68,7 @@ Magnetic field and plasma values have separate messages because their measuremen
 
 - A forecast for `t` uses measurements from `[t−3h, t)` received no later than `t`.
 - Real and simulated data are aggregated separately, grouped by `is_simulated` and `run_id`.
+- A simulation run has no real receipt order, so it is forecast when its newest measurement starts a block and its oldest is 3 hours earlier.
 - Only measurements with `quality` 0, or `null` for simulated data, enter the features.
 - Deliveries can repeat; use `event_id` to avoid duplicate rows.
 - The API adds `is_current`, true while the current time is before `target_end_utc`. This field is part of the [planned API response](api.md), not of the Kafka message.
