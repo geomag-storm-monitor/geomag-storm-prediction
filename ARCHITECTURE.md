@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The offline Spark jobs build the Kp training table from NOAA DSCOVR and GFZ inputs, compare classifiers, and evaluate a frozen model. A local Compose configuration runs Kafka, the NOAA collector, PostgreSQL, Spark Structured Streaming that archives measurements and publishes a forecast for each 3-hour block, the consumer that stores measurements and forecasts, and the HTTP API that serves them. The simulator is planned. [Kp data and evaluation](docs/data/kp-evaluation-data.md) · [Kp classifier](docs/data/kp-classifier.md)
+The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The offline Spark jobs build the Kp training table from NOAA DSCOVR and GFZ inputs, compare classifiers, and evaluate a frozen model. A local Compose configuration runs Kafka, the NOAA collector, PostgreSQL, Spark Structured Streaming that archives measurements and publishes a forecast for each 3-hour block, the consumer that stores measurements and forecasts, and the HTTP API that serves them. The simulator publishes a synthetic scenario on demand. [Kp data and evaluation](docs/data/kp-evaluation-data.md) · [Kp classifier](docs/data/kp-classifier.md)
 
 ## Data flow
 
@@ -29,8 +29,8 @@ The exact sink and consumer implementation remains to be designed and verified. 
 ## Components
 
 - **Ingestion** (`apps/ingestion`): retrieves NOAA solar wind data, validates and normalizes records, and publishes telemetry to Kafka.
-- **Simulator** (`apps/simulator`): produces repeatable, explicitly labeled synthetic scenarios using the same data contract.
-- **Streaming** (`apps/streaming`): computes time-based features and runs model inference with Spark Structured Streaming; archives results and publishes events.
+- **Simulator** (`apps/simulator`): a one-shot container (or command) that publishes a repeatable synthetic scenario (`quiet`, `storm`, or `gap`) to the measurement topic using the same data contract. Every message has `is_simulated: true`, the source `simulator`, and a `run_id`. Streaming forecasts each complete run separately from real data, and the API returns it only for that `run_id`. The measurement times of a run are constructed, so it shows that the pipeline works, not how well the model predicts.
+- **Streaming** (`apps/streaming`): computes time-based features and runs model inference with Spark Structured Streaming; archives results and publishes events, for real data and for simulation runs.
 - **API** (`apps/api`): exposes recent measurements, predictions, and alerts, with PostgreSQL for application-facing history and WebSocket for live updates.
 - **Dashboard** (`apps/dashboard`): React and TypeScript interface for time-series data, status, forecasts, and simulation controls. API mode reads measurements and forecasts from the local HTTP API. The optional Compose profile serves the built dashboard with Nginx and proxies API requests on the same origin. The offline demo uses shared API v1 examples and simulated scenarios. [Dashboard setup](apps/dashboard/README.md)
 - **Machine learning** (`ml`): exploratory analysis, Spark MLlib training, and evaluation using historical data.

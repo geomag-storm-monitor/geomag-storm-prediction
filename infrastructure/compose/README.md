@@ -58,6 +58,14 @@ To start only the broker, add `kafka` after `up -d --wait`.
 
 `CERTIFICATE_VERIFY_FAILED` during the build or in the log means that something on the computer or network replaces HTTPS certificates, for example antivirus HTTPS scanning, which containers do not trust. Exclude `pypi.org`, `files.pythonhosted.org`, `repo1.maven.org`, and `services.swpc.noaa.gov` from that scanning.
 
+## Simulator
+
+The `simulator` service publishes one [simulated scenario](../../apps/simulator/README.md) and exits, so `up` does not start it. Run it with the scenario name (`quiet`, `storm`, or `gap`); the first run builds its image. It needs the services above and, for the forecast, the model.
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml run --rm simulator storm
+```
+
 ## HTTP API
 
 Open <http://127.0.0.1:8000/api/v1/measurements/latest> or <http://127.0.0.1:8000/api/v1/forecasts>, or <http://127.0.0.1:8000/docs> to try the parameters. The [paths and responses](../../packages/contracts/api.md) are documented with the contracts. The port is published only on this computer. The service is healthy once it can read the table, which the consumer creates.

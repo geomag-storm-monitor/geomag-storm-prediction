@@ -1,6 +1,6 @@
 # Run the project with Docker
 
-The container runs the historical ML flow and Jupyter. It uses Python 3.12, Java 17, and the pinned dependencies from `ml/training/requirements-kp.txt` and `ml/notebooks/requirements-kp-eda.txt`. The live services have their own images: `ingestion.Dockerfile` for the NOAA collector, `backend.Dockerfile` for the measurement consumer and the HTTP API, and `streaming.Dockerfile` for Spark Structured Streaming (PySpark 4.0.5, Java 17, Kafka connector 4.0.5), started by the [local Compose configuration](../compose/README.md). The simulator is not implemented yet, and the dashboard demo is not containerized.
+The container runs the historical ML flow and Jupyter. It uses Python 3.12, Java 17, and the pinned dependencies from `ml/training/requirements-kp.txt` and `ml/notebooks/requirements-kp-eda.txt`. The live services have their own images: `ingestion.Dockerfile` for the NOAA collector, `backend.Dockerfile` for the measurement consumer and the HTTP API, and `streaming.Dockerfile` for Spark Structured Streaming (PySpark 4.0.5, Java 17, Kafka connector 4.0.5), started by the [local Compose configuration](../compose/README.md). The simulator has its own image, `simulator.Dockerfile`, run on demand by the same Compose file; the dashboard demo is not containerized.
 
 ## Start
 
