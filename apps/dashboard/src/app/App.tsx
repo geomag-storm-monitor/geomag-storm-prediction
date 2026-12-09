@@ -10,10 +10,10 @@ import { Measurements } from '../views/Measurements'
 import { Overview } from '../views/Overview'
 
 const views = {
-  przeglad: { label: 'Przegląd', title: 'Pogoda kosmiczna', description: 'Prognoza G1+ i ostatnie pomiary wiatru słonecznego.', icon: 'overview' },
-  pomiary: { label: 'Pomiary', title: 'Pomiary wiatru słonecznego', description: 'Pole magnetyczne i parametry plazmy w czasie UTC.', icon: 'measurements' },
-  historia: { label: 'Historia', title: 'Historia prognoz', description: 'Wyniki prognoz aplikacji i okresy bez wyniku.', icon: 'history' },
-} as const satisfies Record<string, { label: string; title: string; description: string; icon: IconName }>
+  przeglad: { label: 'Przegląd', description: 'Prognoza G1+ i ostatnie pomiary wiatru słonecznego.', icon: 'overview' },
+  pomiary: { label: 'Pomiary', description: 'Pole magnetyczne i parametry plazmy w czasie UTC.', icon: 'measurements' },
+  historia: { label: 'Historia', description: 'Wyniki prognoz aplikacji i okresy bez wyniku.', icon: 'history' },
+} as const satisfies Record<string, { label: string; description: string; icon: IconName }>
 
 type View = keyof typeof views
 const viewKeys = Object.keys(views) as View[]
@@ -21,8 +21,23 @@ const viewKeys = Object.keys(views) as View[]
 function readRoute() {
   const [path, query] = window.location.hash.slice(2).split('?')
   const view = viewKeys.find((key) => key === path) ?? 'przeglad'
-  const block = new URLSearchParams(query).get('blok')
-  return { view, block }
+  const params = new URLSearchParams(query)
+  return { view, block: params.get('blok'), runId: params.get('run_id') }
+}
+
+function currentMinute() {
+  return Math.floor(Date.now() / 60_000)
+}
+
+function ApiClock() {
+  const [minute, setMinute] = useState(currentMinute)
+
+  useEffect(() => {
+    const timer = setInterval(() => setMinute(currentMinute()), 1_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return <Time minute={minute} />
 }
 
 export default function App() {
@@ -49,7 +64,7 @@ export default function App() {
     <div className="app-shell">
       <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); main.current?.focus() }}>Przejdź do treści</a>
       <aside className="sidebar">
-        <a href="#/przeglad" className="brand" aria-label="Pogoda kosmiczna — przejdź do przeglądu" title="Pogoda kosmiczna"><Icon name="orbit" /></a>
+        <a href="#/przeglad" className="brand" aria-label="Geomag — przejdź do przeglądu" title="Geomag"><Icon name="orbit" /></a>
         <nav className="navigation" aria-label="Nawigacja główna">
           {viewKeys.map((key) => (
             <a key={key} href={`#/${key}`} aria-current={key === route.view ? 'page' : undefined}>
@@ -59,7 +74,7 @@ export default function App() {
         </nav>
       </aside>
       <header className="topbar">
-        <div className="topbar-title"><Icon name={view.icon} />{view.label}</div>
+        <div className="topbar-title"><Icon name={view.icon} />Geomag</div>
         <div className="topbar-status">
           <label className="select-field">Tryb
             <select name="mode" value={mode} onChange={(event) => setMode(event.target.value === 'api' ? 'api' : 'demo')}>
@@ -67,12 +82,14 @@ export default function App() {
             </select>
           </label>
           {demo && <span className="demo-badge"><i aria-hidden="true" />Dane demo</span>}
-          {demo && <span className="topbar-clock" title="Czas scenariusza"><Icon name="clock" /><Time minute={data.now} /></span>}
+          <span className="topbar-clock" title={demo ? 'Czas scenariusza' : 'Aktualny czas UTC'}>
+            <Icon name="clock" />{demo ? <Time minute={data.now} /> : <ApiClock />}
+          </span>
         </div>
       </header>
       <main className="workspace" id="main" tabIndex={-1} ref={main}>
         <div className="page-heading">
-          <div><h1>{view.title}</h1><p>{!demo && route.view === 'przeglad' ? 'Ostatnie pomiary wiatru słonecznego.' : view.description}</p></div>
+          <div><h1>{view.label}</h1><p>{view.description}</p></div>
         </div>
         {demo ? (
           <>
@@ -84,7 +101,7 @@ export default function App() {
               {route.view === 'historia' && <History {...data} block={block} />}
             </div>
           </>
-        ) : <ApiDashboard view={route.view} />}
+        ) : <ApiDashboard {...route} />}
       </main>
     </div>
   )

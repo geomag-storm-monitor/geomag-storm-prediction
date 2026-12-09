@@ -9,15 +9,18 @@ import { blockMinutes, forecastStatus } from '../data/selectors'
 import { percent, timeRange } from '../lib/format'
 import { forecastHref } from '../lib/navigation'
 
-export function History({ forecasts, forecastNow, block }: Pick<DashboardSnapshot, 'forecasts' | 'forecastNow'> & { block?: ForecastEntry }) {
+export function History({ forecasts, forecastNow, block, api = false }: Pick<DashboardSnapshot, 'forecasts' | 'forecastNow'> & {
+  block?: ForecastEntry
+  api?: boolean
+}) {
   const [status, setStatus] = useState('all')
   const [period, setPeriod] = useState('all')
-  const [selected, setSelected] = useState(block?.event_id)
+  const [selected, setSelected] = useState<string>()
   const filtered = forecasts.filter((forecast) =>
     (status === 'all' || forecastStatus(forecast).tone === status) &&
     (period === 'all' || forecastNow - forecast.start <= Number(period)),
   )
-  const forecast = filtered.find(({ event_id }) => event_id === selected) ?? filtered[0]
+  const forecast = filtered.find(({ event_id }) => event_id === (selected ?? block?.event_id)) ?? filtered[0]
 
   return (
     <div className="history-grid">
@@ -29,7 +32,7 @@ export function History({ forecasts, forecastNow, block }: Pick<DashboardSnapsho
             </select>
           </label>
           <label className="select-field">Stan
-            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+            <select name="forecast-status" value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="all">Wszystkie stany</option><option value="positive">Poniżej progu</option>
               <option value="negative">Przekroczenie progu</option><option value="neutral">Niewystarczające dane</option>
             </select>
@@ -54,7 +57,9 @@ export function History({ forecasts, forecastNow, block }: Pick<DashboardSnapsho
               <div><dt>Źródła</dt><dd>{forecast.sources.join(', ') || '—'}</dd></div>
               {forecast.is_simulated && <div><dt>Symulacja</dt><dd>{forecast.run_id}</dd></div>}
             </dl>
-            <a className="details-link" href={forecastHref('pomiary', forecast.forecast_time_utc)}>Zobacz pomiary z tego okresu<Icon name="arrow" /></a>
+            <a className="details-link" href={forecastHref('pomiary', forecast.forecast_time_utc, api ? forecast.run_id : undefined)}>
+              {api ? 'Zobacz pomiary w oknie wejściowym' : 'Zobacz pomiary z tego okresu'}<Icon name="arrow" />
+            </a>
           </>
         ) : <p className="empty-state">Brak prognozy do wyświetlenia.</p>}
       </Panel>

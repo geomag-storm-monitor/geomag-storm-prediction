@@ -57,9 +57,9 @@ describe('measurement scenarios', () => {
     const missing = adaptDashboard(demoResponses('missing-bz', initialMinute))
     const empty = adaptDashboard(demoResponses('empty', initialMinute))
 
-    expect(readingStatus(missing.latest.mag)).toBe('Nieaktualne')
-    expect(readingStatus(missing.latest.plasma)).toBe('Świeże')
-    expect(readingStatus(empty.latest.mag)).toBe('Brak pomiaru')
+    expect(readingStatus(missing.latest.mag)).toEqual({ text: 'Nieaktualne', tone: 'stale' })
+    expect(readingStatus(missing.latest.plasma)).toEqual({ text: 'Świeże', tone: 'fresh' })
+    expect(readingStatus(empty.latest.mag)).toEqual({ text: 'Brak pomiaru', tone: 'neutral' })
   })
 
   it('retains the last Bz timestamp during an interruption and updates at recovery', () => {
@@ -68,9 +68,9 @@ describe('measurement scenarios', () => {
     const after = adaptDashboard(demoResponses('interruption', recoveryMinute))
 
     expect(before.latest.mag.measurement?.minute).toBe(initial.latest.mag.measurement?.minute)
-    expect(readingStatus(before.latest.mag)).toBe('Nieaktualne')
+    expect(readingStatus(before.latest.mag).tone).toBe('stale')
     expect(after.latest.mag.measurement?.minute).toBe(recoveryMinute - 1)
-    expect(readingStatus(after.latest.mag)).toBe('Świeże')
+    expect(readingStatus(after.latest.mag).tone).toBe('fresh')
   })
 
   it('keeps late records in measurement history and applies both forecast window boundaries', () => {

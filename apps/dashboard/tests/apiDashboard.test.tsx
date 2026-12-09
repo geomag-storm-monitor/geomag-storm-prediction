@@ -4,10 +4,14 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/app/App'
 import { contractExamples } from '../src/data/contractExamples'
+import { forecastsUrl } from '../src/data/forecastsApi'
 import { latestMeasurementsUrl, measurementsUrl, utcWindowEnd } from '../src/data/measurementsApi'
 
 const seriesResponse = () => Response.json(contractExamples.measurements)
 const latestResponse = () => Response.json(contractExamples.latest)
+const forecastResponse = () => Response.json(contractExamples.forecasts)
+const exampleApi = (url: string) => url.includes('/forecasts') ? forecastResponse()
+  : url.includes('/latest') ? latestResponse() : seriesResponse()
 
 describe('measurement query parameters', () => {
   it('omits the rolling end and encodes a known simulation run for both paths', () => {
@@ -21,6 +25,15 @@ describe('measurement query parameters', () => {
     expect(latest.get('run_id')).toBe(chart.get('run_id'))
     expect(latest.get('run_id')).toBe('storm+1')
     expect(utcWindowEnd('2026-02-31T12:05')).toBeUndefined()
+  })
+})
+
+describe('forecast query parameters', () => {
+  it('uses the default, bounds the limit and encodes a known run', () => {
+    expect(forecastsUrl({})).toBe('/api/v1/forecasts?limit=8')
+    expect(forecastsUrl({ limit: 105, run_id: 'storm+1' })).toBe('/api/v1/forecasts?limit=100&run_id=storm%2B1')
+    expect(forecastsUrl({ limit: 0 })).toBe('/api/v1/forecasts?limit=1')
+    expect(forecastsUrl({ limit: 4.5 })).toBe('/api/v1/forecasts?limit=4')
   })
 })
 
@@ -53,12 +66,14 @@ describe('dashboard API mode', () => {
     })
   }
 
-  function goToMeasurements() {
+  function navigate(hash: string) {
     return act(() => {
-      window.history.replaceState(null, '', '#/pomiary')
+      window.history.replaceState(null, '', hash)
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
   }
+
+  const goToMeasurements = () => navigate('#/pomiary')
 
   function apply(name: string, value: string) {
     return act(() => {
@@ -68,20 +83,36 @@ describe('dashboard API mode', () => {
     })
   }
 
+  it('shows the advancing UTC clock in API mode and the scenario clock in Demo', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-09T08:13:59Z') })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => exampleApi(url)))
+    await act(() => root.render(<App />))
+    const clock = () => host.querySelector('.topbar-clock time')?.textContent
+    expect(clock()).toBe('12:05 UTC')
+
+    await select('mode', 'api')
+    expect(clock()).toBe('08:13 UTC')
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(clock()).toBe('08:14 UTC')
+
+    await select('mode', 'demo')
+    expect(clock()).toBe('12:05 UTC')
+  })
+
   it('leaves demo offline, uses independent latest states and does not fetch for slider input', async () => {
-    const fetcher = vi.fn(async (url: string) => url.endsWith('/latest') ? latestResponse() : seriesResponse())
+    const fetcher = vi.fn(async (url: string) => exampleApi(url))
     vi.stubGlobal('fetch', fetcher)
     await act(() => root.render(<App />))
     expect(host.textContent).toContain('Dane demo')
     expect(fetcher).not.toHaveBeenCalled()
 
     await select('mode', 'api')
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
-      '/api/v1/measurements/latest', '/api/v1/measurements?hours=3',
+    expect(fetcher.mock.calls.map(([url]) => url).sort()).toEqual([
+      '/api/v1/forecasts?limit=8', '/api/v1/measurements/latest', '/api/v1/measurements?hours=3',
     ])
     expect(host.textContent).toContain('Świeże')
     expect(host.textContent).toContain('Nieaktualne')
-    expect(host.textContent).toContain('Prognozy z API są jeszcze niedostępne.')
+    expect(host.querySelector('.forecast-panel')?.textContent).toContain('kp-g1-v1')
     expect(host.textContent).not.toContain('Dane demo')
 
     await goToMeasurements()
@@ -127,16 +158,17 @@ describe('dashboard API mode', () => {
 
   it('applies one simulation run to both endpoints and stops polling after applying a fixed UTC end', async () => {
     vi.useFakeTimers()
-    const fetcher = vi.fn(async (url: string) => url.includes('/latest') ? latestResponse() : seriesResponse())
+    const fetcher = vi.fn(async (url: string) => exampleApi(url))
     vi.stubGlobal('fetch', fetcher)
     await act(() => root.render(<App />))
     await select('mode', 'api')
     await apply('run_id', ' storm+1 ')
-    expect(fetcher.mock.calls.slice(-2).map(([url]) => url)).toEqual([
+    expect(fetcher.mock.calls.slice(-3).map(([url]) => url).sort()).toEqual([
+      '/api/v1/forecasts?limit=8&run_id=storm%2B1',
       '/api/v1/measurements/latest?run_id=storm%2B1', '/api/v1/measurements?hours=3&run_id=storm%2B1',
     ])
     await goToMeasurements()
-    expect(host.textContent).toContain('Symulacja storm+1')
+    expect(host.querySelector<HTMLInputElement>('input[name="run_id"]')?.value).toBe('storm+1')
 
     await apply('end_utc', '2026-12-08T12:05')
     expect(fetcher.mock.lastCall?.[0]).toBe('/api/v1/measurements?hours=3&end_utc=2026-12-08T12%3A05%3A00Z&run_id=storm%2B1')
@@ -241,5 +273,125 @@ describe('dashboard API mode', () => {
     await select('mode', 'api')
     expect(host.textContent).toContain(status === 422 ? 'API odrzuciło parametry zapytania (422).' : 'Brak połączenia z API.')
     expect(host.textContent).not.toContain('Brak próbek')
+  })
+
+  it('keeps API block order, opens history details from Overview and applies a status filter', async () => {
+    const fetcher = vi.fn(async (url: string) => exampleApi(url))
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    await select('mode', 'api')
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('.forecast-table .table-link')]
+    expect(links.map((link) => new URLSearchParams(link.hash.split('?')[1]).get('blok')))
+      .toEqual(contractExamples.forecasts.forecasts.map((forecast) => forecast.forecast_time_utc))
+    await navigate(links[1].hash)
+    expect(host.querySelector('.history-detail')?.textContent).toContain('41%')
+    expect(host.querySelector('.history-detail')?.textContent).toContain('09:00:20 UTC')
+    expect(host.querySelector('.history-detail')?.textContent).toContain('Zakończona')
+    expect(fetcher.mock.calls.filter(([url]) => url.includes('/forecasts'))).toHaveLength(1)
+
+    await select('forecast-status', 'neutral')
+    expect(host.querySelectorAll('.forecast-table tbody tr')).toHaveLength(1)
+    expect(host.querySelector('.history-detail')?.textContent).toContain('Niewystarczające dane')
+    expect(host.querySelector('.history-detail')?.textContent).toContain('Prawdopodobieństwo G1+—')
+  })
+
+  it('expires the cached current block at the server target end even during an API error', async () => {
+    vi.useFakeTimers({ now: new Date('2000-01-01T00:00:00Z') })
+    const example = contractExamples.forecasts
+    const forecast = example.forecasts[0]
+    let available = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (!url.includes('/forecasts')) return exampleApi(url)
+      return available ? Response.json({ ...example, generated_at_utc: '2026-12-08T14:58:50Z' })
+        : new Response(null, { status: 503 })
+    }))
+    await act(() => root.render(<App />))
+    await select('mode', 'api')
+    expect(host.querySelector('.forecast-panel')?.textContent).toContain('Poniżej progu')
+
+    available = false
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(host.textContent).toContain('Magazyn prognoz jest niedostępny (503).')
+    expect(host.textContent).toContain('Dane z ostatniej udanej odpowiedzi')
+    expect(host.querySelector('.forecast-panel')?.textContent).toContain('Poniżej progu')
+
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(host.textContent).toContain('Brak bieżącej prognozy.')
+    expect(host.querySelectorAll('.forecast-table tbody tr')).toHaveLength(example.forecasts.length)
+    await navigate(`#/historia?blok=${encodeURIComponent(forecast.forecast_time_utc)}`)
+    expect(host.querySelector('.history-detail')?.textContent).toContain('Zakończona')
+  })
+
+  it('drops an obsolete forecast request on source change, times out and retries to an empty success', async () => {
+    vi.useFakeTimers()
+    const pending: Array<{ signal?: AbortSignal | null; resolve: (response: Response) => void }> = []
+    const fetcher = vi.fn((_url: string, options?: RequestInit) => new Promise<Response>((resolve) => {
+      pending.push({ resolve, signal: options?.signal })
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    await navigate('#/historia')
+    await select('mode', 'api')
+    expect(host.textContent).toContain('Pobieranie danych')
+    expect(host.textContent).not.toContain('Brak prognoz.')
+
+    await apply('run_id', ' storm+1 ')
+    expect(pending[0].signal?.aborted).toBe(true)
+    await act(() => pending[0].resolve(forecastResponse()))
+    expect(host.querySelector('.forecast-table')).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(pending[1].signal?.aborted).toBe(true)
+    expect(host.textContent).toContain('API nie odpowiedziało')
+    expect(host.textContent).not.toContain('Brak prognoz.')
+
+    await act(() => host.querySelector<HTMLButtonElement>('.api-notice button')!.click())
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/forecasts?limit=8',
+      '/api/v1/forecasts?limit=8&run_id=storm%2B1',
+      '/api/v1/forecasts?limit=8&run_id=storm%2B1',
+    ])
+    await act(() => pending[2].resolve(Response.json({ ...contractExamples.forecasts, forecasts: [] })))
+    expect(host.textContent).toContain('Połączono z API.')
+    expect(host.textContent).toContain('Brak prognoz.')
+    expect(host.textContent).not.toContain('API nie odpowiedziało')
+
+    await apply('run_id', '')
+    expect(host.textContent).toContain('Pobieranie danych')
+    expect(host.textContent).not.toContain('Brak prognoz.')
+    await act(() => pending[3].resolve(forecastResponse()))
+    expect(host.querySelectorAll('.forecast-table tbody tr')).toHaveLength(3)
+  })
+
+  it('keeps the forecast link source and includes only readings available in the exclusive input window', async () => {
+    const runId = 'storm+1'
+    const forecast = contractExamples.forecasts.forecasts[0]
+    const start = forecast.forecast_time_utc
+    const sample = contractExamples.measurements.mag[0]
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.includes('/forecasts')) return Response.json({
+        ...contractExamples.forecasts, forecasts: [{ ...forecast, is_simulated: true, run_id: runId }],
+      })
+      return Response.json({ ...contractExamples.measurements, plasma: [], mag: [
+        { ...sample, event_id: 'before', measurement_time_utc: '2026-12-08T08:59:59Z', received_at_utc: start },
+        { ...sample, event_id: 'boundary', measurement_time_utc: '2026-12-08T09:00:00Z', received_at_utc: start,
+          is_simulated: true, run_id: runId, source: 'available-at-start' },
+        { ...sample, event_id: 'late' },
+        { ...sample, event_id: 'end', measurement_time_utc: start, received_at_utc: start },
+      ] })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    await navigate('#/historia')
+    await select('mode', 'api')
+    await apply('run_id', runId)
+    expect(host.querySelector('.history-detail')?.textContent).toContain(`Symulacja${runId}`)
+    const link = host.querySelector<HTMLAnchorElement>('.history-detail a')!
+    expect(new URLSearchParams(link.hash.split('?')[1]).get('run_id')).toBe(runId)
+    await navigate(link.hash)
+
+    expect(fetcher.mock.lastCall?.[0]).toBe('/api/v1/measurements?hours=3&end_utc=2026-12-08T12%3A00%3A00Z&run_id=storm%2B1')
+    expect(host.textContent).toContain('Okno wejściowe prognozy')
+    expect(host.querySelector<HTMLInputElement>('input[type=range]')?.max).toBe('0')
+    expect(host.querySelector('.sample-details')?.textContent).toContain('available-at-start')
   })
 })

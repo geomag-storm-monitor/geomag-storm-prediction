@@ -16,6 +16,7 @@
   --text: #fafafa;
   --positive: #34d399;
   --negative: #f87171;
+  --stale: #fb923c;
   --sidebar: 52px;
   --topbar: 52px;
 }
@@ -146,9 +147,11 @@ button, select { cursor: pointer; }
   background: currentColor;
 }
 .status { color: #b7b7b7; }
-.status--positive i { color: var(--positive); }
-.status--negative i { color: var(--negative); }
 .status--neutral i { color: var(--secondary); }
+.status--positive,
+.status--fresh { color: var(--positive); }
+.status--negative { color: var(--negative); }
+.status--stale { color: var(--stale); }
 .value-tag { color: var(--canvas); background: var(--text); }
 
 .workspace { max-width: 1440px; margin: auto; padding: 20px 16px 40px; outline: none; }
@@ -193,7 +196,6 @@ select { max-width: 100%; }
 .api-notice strong { display: block; }
 .api-notice span { color: var(--secondary); }
 .api-forecast { margin-bottom: 16px; }
-.demo-controls .source { overflow-wrap: anywhere; min-width: 0; }
 .topbar-status { flex-wrap: wrap; justify-content: flex-end; }
 select:hover, .control-icon:hover { background: var(--subtle); border-color: var(--highlight); }
 .control-primary, .control-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -377,7 +379,6 @@ dd { margin-top: 3px; line-height: 18px; }
   .topbar-clock { font-size: 11px; }
   .topbar-clock .icon { display: none; }
   .demo-badge { padding: 2px 5px; font-size: 10px; gap: 4px; }
-  .topbar-title .icon { display: none; }
   .page-heading h1 { font-size: 24px; line-height: 30px; }
   .demo-controls { align-items: start; }
   .scenario-field { flex-basis: 100%; }

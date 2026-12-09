@@ -2,6 +2,10 @@
 
 This React and TypeScript dashboard uses Vite for development and builds, and Oxlint for linting. The offline demo starts with the three [shared API v1 JSON examples](../../packages/contracts/examples/api) and also offers simulated scenarios. See the [design system](design.md).
 
+## Run with Docker Compose
+
+Follow the [Compose setup](../../infrastructure/compose/README.md#dashboard) to start the dashboard and local data services. Open [the dashboard](http://127.0.0.1:8080/) and select **API** from **Tryb**. Docker builds the frontend and serves it with a proxy to the API.
+
 ## Local development
 
 Use Node.js 20.19+ on the Node 20 line or Node.js 22.12 or later, with npm.
@@ -19,16 +23,18 @@ Run `npm run lint` to check the source and `npm run build` to type-check and cre
 
 Run `npm test` to check the demo scenarios, API integration, UTC display, and forecast links.
 
-## Read measurements from the local API
+## Read measurements and forecasts from the local API
 
-Start the services as described in the [Compose setup](../../infrastructure/compose/README.md), then start Vite with `npm run dev` and select **API** from **Tryb** in the header. The Vite development server forwards relative `/api` requests to `http://127.0.0.1:8000`. Keep the dashboard development server on loopback because it proxies the local unauthenticated API.
+Select **API** from **Tryb** in the header. When developing the frontend with Vite, start the data services as described in the [Compose setup](../../infrastructure/compose/README.md). Vite forwards relative `/api` requests to `http://127.0.0.1:8000`. Keep the development server on loopback because it proxies the local unauthenticated API.
 
-- **Przegląd** shows the latest readings and three hours of measurements. The two requests report their status independently.
+- **Przegląd** shows the current application forecast, three recent blocks, the latest readings and three hours of measurements. The forecast and measurement requests report their status and response times independently.
+- **Historia** lists the eight most recent forecast blocks served by the API in its original order. Filter them by time or model result, then select a row for the UTC issue time and target window, model version, and provenance. The list is empty until a forecast reaches storage. Check that the local model is installed and the streaming producer and consumer are running. A stored block can report insufficient data and have no probability.
+- Use **Zobacz pomiary w oknie wejściowym** in the current forecast or history details to open the three-hour measurement window ending at that block's start in UTC. The link carries the simulation run when applicable. The view excludes measurements at the block start and measurements received after it. These readings describe the available input window. They may differ from the samples used by the model.
 - **Pomiary** shows a configurable window from 1 to 24 hours. To select a historical window, enter its exclusive end in **Koniec okna (UTC, opcjonalny)** and select **Zastosuj**. Clear the end field and apply again to resume the rolling window.
-- For a known simulation run, enter its ID and click **Wybierz źródło**. Apply an empty ID to view real measurements.
+- For a known simulation run, enter its ID and click **Wybierz źródło**. Apply an empty ID to view real data.
 - The applied measurements window stays selected when you navigate between views in API mode.
-- Rolling windows and latest readings refresh every 60 seconds. A request times out after 10 seconds. If a request fails, **Ponów** requests the same data again. Retained readings show the time of the last successful response, and their displayed age continues to advance.
-- Select **Demo** to play local scenarios and inspect example forecasts. Forecasts from the API are pending a future endpoint.
+- Forecasts, rolling measurement windows, and latest readings refresh every 60 seconds. A request times out after 10 seconds. If a request fails, **Ponów** requests the same data again. Retained results show the time of the last successful response. A retained forecast expires when its target window ends.
+- Select **Demo** to play local scenarios and inspect example forecasts offline.
 
 ## Walk through the demo
 

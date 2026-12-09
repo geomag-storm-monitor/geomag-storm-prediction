@@ -42,17 +42,25 @@ export function adaptLatestMeasurements(latest: LatestMeasurementsResponse) {
   }
 }
 
-export function adaptDashboard({ measurements, latest, forecasts }: DashboardResponses) {
+export function adaptForecasts(response: ForecastsResponse) {
   return {
-    ...adaptMeasurements(measurements),
-    latest: adaptLatestMeasurements(latest),
-    forecastNow: toMinute(forecasts.generated_at_utc),
-    forecasts: forecasts.forecasts.map((record): ForecastEntry => ({
+    now: toMinute(response.generated_at_utc),
+    forecasts: response.forecasts.map((record): ForecastEntry => ({
       ...record,
       start: toMinute(record.forecast_time_utc),
       end: toMinute(record.target_end_utc),
       issued: toMinute(record.issued_at_utc),
     })),
+  }
+}
+
+export function adaptDashboard({ measurements, latest, forecasts }: DashboardResponses) {
+  const adapted = adaptForecasts(forecasts)
+  return {
+    ...adaptMeasurements(measurements),
+    latest: adaptLatestMeasurements(latest),
+    forecastNow: adapted.now,
+    forecasts: adapted.forecasts,
   }
 }
 

@@ -5,10 +5,11 @@ import { forecastHref } from '../lib/navigation'
 import { Status } from './Status'
 import { Time } from './Time'
 
-export function ForecastTable({ forecasts, selected, onSelect, emptyLabel = 'Brak prognoz.' }: {
+export function ForecastTable({ forecasts, selected, onSelect, includeRun = false, emptyLabel = 'Brak prognoz.' }: {
   forecasts: ForecastEntry[]
   selected?: string
   onSelect?: (forecast: ForecastEntry) => void
+  includeRun?: boolean
   emptyLabel?: string
 }) {
   if (!forecasts.length) return <p className="empty-state">{emptyLabel}</p>
@@ -26,7 +27,7 @@ export function ForecastTable({ forecasts, selected, onSelect, emptyLabel = 'Bra
                 <button type="button" className="row-button" aria-pressed={isSelected}
                   aria-label={`Szczegóły prognozy ${timeRange(forecast.start, forecast.end, true)}`}
                   onClick={() => onSelect(forecast)}>{validity}</button>
-              ) : <a className="table-link" href={forecastHref('historia', forecast.forecast_time_utc)}>{validity}</a>}
+              ) : <a className="table-link" href={forecastHref('historia', forecast.forecast_time_utc, includeRun ? forecast.run_id : undefined)}>{validity}</a>}
             </th>
             <td className="issued-column"><Time minute={forecast.issued} seconds /></td>
             <td>{forecast.status === 'forecast' ? percent(forecast.probability_g1_plus) : '—'}</td>

@@ -1,10 +1,10 @@
-import type { ApiRequestState } from '../data/useApiMeasurements'
+import type { ApiRequestState } from '../data/useApiRequest'
 import { Time } from './Time'
 
-function errorMessage(error: ApiRequestState<unknown>['error']) {
+function errorMessage(error: ApiRequestState<unknown>['error'], storage: string) {
   switch (error) {
     case 422: return 'API odrzuciło parametry zapytania (422).'
-    case 503: return 'Magazyn pomiarów jest niedostępny (503).'
+    case 503: return `Magazyn ${storage} jest niedostępny (503).`
     case 'timeout': return 'API nie odpowiedziało w ciągu 10 sekund.'
     case 'network':
     case 502:
@@ -14,9 +14,10 @@ function errorMessage(error: ApiRequestState<unknown>['error']) {
   }
 }
 
-export function ApiRequestNotice({ label, result }: {
+export function ApiRequestNotice({ label, result, storage = 'pomiarów' }: {
   label: string
   result: ApiRequestState<{ now: number }> & { retry: () => void }
+  storage?: string
 }) {
   return (
     <div className="api-notice">
@@ -25,7 +26,7 @@ export function ApiRequestNotice({ label, result }: {
         <span>
           {result.phase === 'loading' && (result.data ? 'Odświeżanie…' : 'Pobieranie danych…')}
           {result.phase === 'ready' && 'Połączono z API.'}
-          {result.phase === 'error' && errorMessage(result.error)}
+          {result.phase === 'error' && errorMessage(result.error, storage)}
           {result.data && (
             <> {result.phase === 'ready' ? 'Stan danych na ' : 'Dane z ostatniej udanej odpowiedzi z '}
               <Time minute={result.data.now} withDate seconds />.</>

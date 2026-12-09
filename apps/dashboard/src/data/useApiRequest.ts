@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiFailure } from './measurementsApi'
+import { ApiFailure } from './apiClient'
 
 const refreshMs = 60_000
 const timeoutMs = 10_000
@@ -12,7 +12,7 @@ export type ApiRequestState<T> = {
   error?: number | 'network' | 'response' | 'timeout'
 }
 
-function watchMeasurementRequest<T>(
+function watchRequest<T>(
   url: string, load: Load<T>, poll: boolean,
   onState: (state: ApiRequestState<T>) => void,
 ) {
@@ -33,7 +33,7 @@ function watchMeasurementRequest<T>(
       const deadline = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           timedOut = true
-          reject(new Error('Measurement request timed out'))
+          reject(new Error('API request timed out'))
           controller.abort()
         }, timeoutMs)
       })
@@ -59,13 +59,13 @@ function watchMeasurementRequest<T>(
   }
 }
 
-export function useApiMeasurements<T>(url: string, load: Load<T>, poll: boolean) {
+export function useApiRequest<T>(url: string, load: Load<T>, poll: boolean) {
   const [stored, setStored] = useState<{ url: string; state: ApiRequestState<T> }>()
   const [attempt, setAttempt] = useState(0)
   const state = stored?.url === url ? stored?.state : undefined
 
   useEffect(() => {
-    return watchMeasurementRequest(url, load, poll, (next) => {
+    return watchRequest(url, load, poll, (next) => {
       setStored((previous) => ({
         url,
         state: { ...(previous?.url === url && { data: previous.state.data, receivedAt: previous.state.receivedAt }), ...next },

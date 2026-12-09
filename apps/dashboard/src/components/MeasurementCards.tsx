@@ -19,11 +19,11 @@ export function MeasurementCards({ latest, series, elapsedMinutes = 0 }: {
         const entry = latest?.[kind]
         const sample = entry?.measurement
         const age = sample && latest ? Math.max(0, latest.now - sample.minute + elapsedMinutes) : undefined
-        const status = latest && age !== undefined && age > latest.staleAfterMinutes ? 'Nieaktualne' : entry && readingStatus(entry)
+        const status = latest && entry && readingStatus(entry, age !== undefined && age > latest.staleAfterMinutes)
         const value = metricValue(sample ?? undefined, metric)
         const definition = metrics[metric]
         return (
-          <Panel key={metric} title={definition.name} icon={metricIcons[metric]} className="metric-panel" action={status && <Status text={status} />}>
+          <Panel key={metric} title={definition.name} icon={metricIcons[metric]} className="metric-panel" action={status && <Status {...status} />}>
             {entry && <div className="metric-body">
               <div><strong>{measurement(value, metric)}</strong> <span>[{definition.unit}]</span></div>
               {sample && <Time minute={sample.minute} seconds />}

@@ -4,9 +4,10 @@ import { Icon } from '../components/Icon'
 import { Panel } from '../components/Panel'
 import { Status } from '../components/Status'
 import { Time } from '../components/Time'
-import type { DashboardSnapshot } from '../data/dashboardAdapter'
+import type { DashboardSnapshot, ForecastEntry } from '../data/dashboardAdapter'
 import { blockMinutes, currentForecast, forecastStatus, readingsInWindow, readingStatus } from '../data/selectors'
 import { percent, timeRange } from '../lib/format'
+import { forecastHref } from '../lib/navigation'
 
 function ProbabilityScale({ probability, threshold }: { probability: number; threshold: number }) {
   return (
@@ -24,6 +25,51 @@ function ProbabilityScale({ probability, threshold }: { probability: number; thr
   )
 }
 
+export function CurrentForecastPanel({ forecast, api = false }: { forecast?: ForecastEntry; api?: boolean }) {
+  return (
+    <Panel title="Prognoza aplikacji" icon="forecast" className="forecast-panel"
+      action={forecast && <Status {...forecastStatus(forecast)} />}>
+      {forecast ? (
+        <div className="forecast-body">
+          <div className="forecast-headline">
+            <div>
+              <p className="field-label">Prawdopodobieństwo G1+</p>
+              <p className="forecast-value">{forecast.status === 'forecast' ? percent(forecast.probability_g1_plus) : '—'}</p>
+            </div>
+            <div className="forecast-period">
+              <p className="field-label">Okres ważności</p>
+              <p>{timeRange(forecast.start, forecast.end, true)}</p>
+            </div>
+          </div>
+          {forecast.status === 'forecast'
+            ? <ProbabilityScale probability={forecast.probability_g1_plus} threshold={forecast.threshold} />
+            : <p className="forecast-unavailable"><Icon name="info" />Niewystarczające dane do wyznaczenia prognozy w tym bloku.</p>}
+          <dl className="forecast-meta">
+            <div><dt>Wydano</dt><dd><Time minute={forecast.issued} withDate seconds /></dd></div>
+            <div><dt>Okno wejściowe</dt><dd>{timeRange(forecast.start - blockMinutes, forecast.start)}</dd></div>
+            <div><dt>Model</dt><dd>{forecast.model_version}</dd></div>
+            <div><dt>Próg modelu</dt><dd>{percent(forecast.threshold)}</dd></div>
+            <div><dt>Źródła</dt><dd>{forecast.sources.join(', ') || '—'}</dd></div>
+            {forecast.is_simulated && <div><dt>Symulacja</dt><dd>{forecast.run_id}</dd></div>}
+          </dl>
+          {api && <a className="details-link" href={forecastHref('pomiary', forecast.forecast_time_utc, forecast.run_id)}>
+            Zobacz pomiary w oknie wejściowym<Icon name="arrow" />
+          </a>}
+        </div>
+      ) : <p className="empty-state">Brak bieżącej prognozy.</p>}
+    </Panel>
+  )
+}
+
+export function RecentForecasts({ forecasts, api = false }: { forecasts: ForecastEntry[]; api?: boolean }) {
+  return (
+    <Panel title="Ostatnie prognozy" icon="history" className="recent-panel"
+      action={<a className="text-link" href="#/historia">Otwórz historię<Icon name="arrow" /></a>}>
+      <ForecastTable forecasts={forecasts.slice(0, 3)} includeRun={api} />
+    </Panel>
+  )
+}
+
 export function Overview({ forecasts, mag, plasma, now, latest, interrupted }: DashboardSnapshot & { interrupted: boolean }) {
   const forecast = currentForecast(forecasts)
   const start = now - blockMinutes
@@ -31,35 +77,7 @@ export function Overview({ forecasts, mag, plasma, now, latest, interrupted }: D
 
   return (
     <div className="overview-grid">
-      <Panel title="Prognoza aplikacji" icon="forecast" className="forecast-panel"
-        action={forecast && <Status {...forecastStatus(forecast)} />}>
-        {forecast ? (
-          <div className="forecast-body">
-            <div className="forecast-headline">
-              <div>
-                <p className="field-label">Prawdopodobieństwo G1+</p>
-                <p className="forecast-value">{forecast.status === 'forecast' ? percent(forecast.probability_g1_plus) : '—'}</p>
-              </div>
-              <div className="forecast-period">
-                <p className="field-label">Okres ważności</p>
-                <p>{timeRange(forecast.start, forecast.end, true)}</p>
-              </div>
-            </div>
-            {forecast.status === 'forecast'
-              ? <ProbabilityScale probability={forecast.probability_g1_plus} threshold={forecast.threshold} />
-              : <p className="forecast-unavailable"><Icon name="info" />Niewystarczające dane do wyznaczenia prognozy w tym bloku.</p>}
-            <dl className="forecast-meta">
-              <div><dt>Wydano</dt><dd><Time minute={forecast.issued} withDate seconds /></dd></div>
-              <div><dt>Okno wejściowe</dt><dd>{timeRange(forecast.start - blockMinutes, forecast.start)}</dd></div>
-              <div><dt>Model</dt><dd>{forecast.model_version}</dd></div>
-              <div><dt>Próg modelu</dt><dd>{percent(forecast.threshold)}</dd></div>
-              <div><dt>Źródła</dt><dd>{forecast.sources.join(', ') || '—'}</dd></div>
-              {forecast.is_simulated && <div><dt>Symulacja</dt><dd>{forecast.run_id}</dd></div>}
-            </dl>
-          </div>
-        ) : <p className="empty-state">Brak bieżącej prognozy.</p>}
-      </Panel>
-
+      <CurrentForecastPanel forecast={forecast} />
       <Panel title="Jakość danych" icon="signal" className="quality-panel"
         action={interrupted && <Status text="Przerwa strumienia demo" />}>
         <div className="quality-body">
@@ -70,7 +88,7 @@ export function Overview({ forecasts, mag, plasma, now, latest, interrupted }: D
                 <div className="quality-row" key={kind}>
                   <div><dt>{kind === 'mag' ? 'Pole magnetyczne' : 'Plazma'}</dt>
                     <dd>{entry.measurement ? <Time minute={entry.measurement.minute} seconds /> : '—'}</dd></div>
-                  <Status text={readingStatus(entry)} />
+                  <Status {...readingStatus(entry)} />
                 </div>
               )
             })}
@@ -87,10 +105,7 @@ export function Overview({ forecasts, mag, plasma, now, latest, interrupted }: D
 
       <MeasurementCards latest={latest} series={{ ...recent, now }} />
 
-      <Panel title="Ostatnie prognozy" icon="history" className="recent-panel"
-        action={<a className="text-link" href="#/historia">Otwórz historię<Icon name="arrow" /></a>}>
-        <ForecastTable forecasts={forecasts.slice(0, 3)} />
-      </Panel>
+      <RecentForecasts forecasts={forecasts} />
     </div>
   )
 }
