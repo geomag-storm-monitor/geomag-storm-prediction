@@ -196,7 +196,6 @@ select { max-width: 100%; }
 .api-notice strong { display: block; }
 .api-notice span { color: var(--secondary); }
 .api-forecast { margin-bottom: 16px; }
-.demo-controls .source { overflow-wrap: anywhere; min-width: 0; }
 .topbar-status { flex-wrap: wrap; justify-content: flex-end; }
 select:hover, .control-icon:hover { background: var(--subtle); border-color: var(--highlight); }
 .control-primary, .control-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -380,7 +379,6 @@ dd { margin-top: 3px; line-height: 18px; }
   .topbar-clock { font-size: 11px; }
   .topbar-clock .icon { display: none; }
   .demo-badge { padding: 2px 5px; font-size: 10px; gap: 4px; }
-  .topbar-title .icon { display: none; }
   .page-heading h1 { font-size: 24px; line-height: 30px; }
   .demo-controls { align-items: start; }
   .scenario-field { flex-basis: 100%; }

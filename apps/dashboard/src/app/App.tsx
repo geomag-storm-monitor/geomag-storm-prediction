@@ -10,10 +10,10 @@ import { Measurements } from '../views/Measurements'
 import { Overview } from '../views/Overview'
 
 const views = {
-  przeglad: { label: 'Przegląd', title: 'Pogoda kosmiczna', description: 'Prognoza G1+ i ostatnie pomiary wiatru słonecznego.', icon: 'overview' },
-  pomiary: { label: 'Pomiary', title: 'Pomiary wiatru słonecznego', description: 'Pole magnetyczne i parametry plazmy w czasie UTC.', icon: 'measurements' },
-  historia: { label: 'Historia', title: 'Historia prognoz', description: 'Wyniki prognoz aplikacji i okresy bez wyniku.', icon: 'history' },
-} as const satisfies Record<string, { label: string; title: string; description: string; icon: IconName }>
+  przeglad: { label: 'Przegląd', description: 'Prognoza G1+ i ostatnie pomiary wiatru słonecznego.', icon: 'overview' },
+  pomiary: { label: 'Pomiary', description: 'Pole magnetyczne i parametry plazmy w czasie UTC.', icon: 'measurements' },
+  historia: { label: 'Historia', description: 'Wyniki prognoz aplikacji i okresy bez wyniku.', icon: 'history' },
+} as const satisfies Record<string, { label: string; description: string; icon: IconName }>
 
 type View = keyof typeof views
 const viewKeys = Object.keys(views) as View[]
@@ -64,7 +64,7 @@ export default function App() {
     <div className="app-shell">
       <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); main.current?.focus() }}>Przejdź do treści</a>
       <aside className="sidebar">
-        <a href="#/przeglad" className="brand" aria-label="Pogoda kosmiczna — przejdź do przeglądu" title="Pogoda kosmiczna"><Icon name="orbit" /></a>
+        <a href="#/przeglad" className="brand" aria-label="Geomag — przejdź do przeglądu" title="Geomag"><Icon name="orbit" /></a>
         <nav className="navigation" aria-label="Nawigacja główna">
           {viewKeys.map((key) => (
             <a key={key} href={`#/${key}`} aria-current={key === route.view ? 'page' : undefined}>
@@ -74,7 +74,7 @@ export default function App() {
         </nav>
       </aside>
       <header className="topbar">
-        <div className="topbar-title"><Icon name={view.icon} />{view.label}</div>
+        <div className="topbar-title"><Icon name={view.icon} />Geomag</div>
         <div className="topbar-status">
           <label className="select-field">Tryb
             <select name="mode" value={mode} onChange={(event) => setMode(event.target.value === 'api' ? 'api' : 'demo')}>
@@ -89,7 +89,7 @@ export default function App() {
       </header>
       <main className="workspace" id="main" tabIndex={-1} ref={main}>
         <div className="page-heading">
-          <div><h1>{view.title}</h1><p>{view.description}</p></div>
+          <div><h1>{view.label}</h1><p>{view.description}</p></div>
         </div>
         {demo ? (
           <>

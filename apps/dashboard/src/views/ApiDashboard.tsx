@@ -39,7 +39,6 @@ export function ApiDashboard({ view, block, runId }: {
           </label>
           <button type="submit" className="control-primary">Wybierz źródło</button>
         </div>
-        <span className="source">Źródło API <strong>{source ? `Symulacja ${source}` : 'Dane rzeczywiste'}</strong></span>
       </form>
 
       {view === 'pomiary' ? (

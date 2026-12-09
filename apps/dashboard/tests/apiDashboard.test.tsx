@@ -168,7 +168,7 @@ describe('dashboard API mode', () => {
       '/api/v1/measurements/latest?run_id=storm%2B1', '/api/v1/measurements?hours=3&run_id=storm%2B1',
     ])
     await goToMeasurements()
-    expect(host.textContent).toContain('Symulacja storm+1')
+    expect(host.querySelector<HTMLInputElement>('input[name="run_id"]')?.value).toBe('storm+1')
 
     await apply('end_utc', '2026-12-08T12:05')
     expect(fetcher.mock.lastCall?.[0]).toBe('/api/v1/measurements?hours=3&end_utc=2026-12-08T12%3A05%3A00Z&run_id=storm%2B1')
