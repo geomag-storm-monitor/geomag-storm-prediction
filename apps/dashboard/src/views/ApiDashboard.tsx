@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiRequestNotice } from '../components/ApiRequestNotice'
 import { MeasurementCards } from '../components/MeasurementCards'
 import { Panel } from '../components/Panel'
@@ -11,6 +11,8 @@ import { MeasurementCharts } from './Measurements'
 
 export function ApiDashboard({ view }: { view: 'przeglad' | 'pomiary' | 'historia' }) {
   const [runId, setRunId] = useState('')
+  const [hours, setHours] = useState(3)
+  const [fixedEnd, setFixedEnd] = useState<UtcTimestamp>()
   const overview = view === 'przeglad'
   const source = runId || undefined
 
@@ -38,7 +40,8 @@ export function ApiDashboard({ view }: { view: 'przeglad' | 'pomiary' | 'histori
       )}
 
       {overview && <ApiOverview runId={source} />}
-      {view === 'pomiary' && <ApiMeasurements runId={source} />}
+      {view === 'pomiary' && <ApiMeasurements runId={source} hours={hours} fixedEnd={fixedEnd}
+        setHours={setHours} setFixedEnd={setFixedEnd} />}
     </>
   )
 }
@@ -46,6 +49,15 @@ export function ApiDashboard({ view }: { view: 'przeglad' | 'pomiary' | 'histori
 function ApiOverview({ runId }: { runId?: string }) {
   const latest = useApiMeasurements(latestMeasurementsUrl({ run_id: runId }), getLatestMeasurements, true)
   const series = useApiMeasurements(measurementsUrl({ hours: 3, run_id: runId }), getMeasurements, true)
+  const [ageTick, setAgeTick] = useState(0)
+  const receivedAt = latest.receivedAt
+  const elapsedMinutes = receivedAt === undefined ? 0 : Math.max(0, ageTick - receivedAt) / 60_000
+
+  useEffect(() => {
+    if (receivedAt === undefined) return
+    const timer = setInterval(() => setAgeTick(performance.now()), 1_000)
+    return () => clearInterval(timer)
+  }, [receivedAt])
 
   return (
     <div className="overview-grid">
@@ -53,14 +65,19 @@ function ApiOverview({ runId }: { runId?: string }) {
         <ApiRequestNotice label="Ostatnie odczyty" result={latest} />
         <ApiRequestNotice label="Wykresy" result={series} />
       </Panel>
-      {(latest.data || series.data) && <MeasurementCards latest={latest.data} series={series.data} />}
+      {(latest.data || series.data) && <MeasurementCards latest={latest.data} series={series.data}
+        elapsedMinutes={elapsedMinutes} />}
     </div>
   )
 }
 
-function ApiMeasurements({ runId }: { runId?: string }) {
-  const [hours, setHours] = useState(3)
-  const [fixedEnd, setFixedEnd] = useState<UtcTimestamp>()
+function ApiMeasurements({ runId, hours, fixedEnd, setHours, setFixedEnd }: {
+  runId?: string
+  hours: number
+  fixedEnd?: UtcTimestamp
+  setHours: (hours: number) => void
+  setFixedEnd: (end?: UtcTimestamp) => void
+}) {
   const [endError, setEndError] = useState(false)
   const seriesUrl = measurementsUrl({ hours, end_utc: fixedEnd, run_id: runId })
   const series = useApiMeasurements(seriesUrl, getMeasurements, !fixedEnd)
@@ -83,7 +100,7 @@ function ApiMeasurements({ runId }: { runId?: string }) {
         if (!endInput || utc) setFixedEnd(utc)
       }}>
         <label className="select-field">Koniec okna (UTC, opcjonalny)
-          <input name="end_utc" className="control-input" type="datetime-local" step="1"
+          <input name="end_utc" className="control-input" type="datetime-local" step="1" defaultValue={fixedEnd?.slice(0, -1)}
             onChange={() => setEndError(false)} />
         </label>
         <button type="submit" className="control-primary">Zastosuj</button>

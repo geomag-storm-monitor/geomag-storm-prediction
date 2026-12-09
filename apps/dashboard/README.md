@@ -26,7 +26,8 @@ Start the services as described in the [Compose setup](../../infrastructure/comp
 - **Przegląd** shows the latest readings and three hours of measurements. The two requests report their status independently.
 - **Pomiary** shows a configurable window from 1 to 24 hours. To select a historical window, enter its exclusive end in **Koniec okna (UTC, opcjonalny)** and select **Zastosuj**. Clear the end field and apply again to resume the rolling window.
 - For a known simulation run, enter its ID and click **Wybierz źródło**. Apply an empty ID to view real measurements.
-- Rolling windows and latest readings refresh every 60 seconds. If a request fails, **Ponów** requests the same data again. The view identifies any retained readings by the timestamp of their last successful response.
+- The applied measurements window stays selected when you navigate between views in API mode.
+- Rolling windows and latest readings refresh every 60 seconds. A request times out after 10 seconds. If a request fails, **Ponów** requests the same data again. Retained readings show the time of the last successful response, and their displayed age continues to advance.
 - Select **Demo** to play local scenarios and inspect example forecasts. Forecasts from the API are pending a future endpoint.
 
 ## Walk through the demo

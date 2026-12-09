@@ -17,9 +17,10 @@ export function measurementsUrl({ hours = 3, end_utc, run_id }: MeasurementsQuer
 }
 
 export function utcWindowEnd(value: string): UtcTimestamp | undefined {
-  const formTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
+  const formTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.0{1,3})?)?$/
   if (!formTime.test(value)) return undefined
-  const utc = (value.length === 16 ? `${value}:00Z` : `${value}Z`) as UtcTimestamp
+  const normalized = value.split('.')[0]
+  const utc = (normalized.length === 16 ? `${normalized}:00Z` : `${normalized}Z`) as UtcTimestamp
   const parsed = Date.parse(utc)
   if (!Number.isFinite(parsed)) return undefined
   if (new Date(parsed).toISOString().replace('.000Z', 'Z') === utc) return utc

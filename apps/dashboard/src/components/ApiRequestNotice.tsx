@@ -5,6 +5,7 @@ function errorMessage(error: ApiRequestState<unknown>['error']) {
   switch (error) {
     case 422: return 'API odrzuciło parametry zapytania (422).'
     case 503: return 'Magazyn pomiarów jest niedostępny (503).'
+    case 'timeout': return 'API nie odpowiedziało w ciągu 10 sekund.'
     case 'network':
     case 502:
     case 504: return 'Brak połączenia z API.'

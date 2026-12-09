@@ -171,6 +171,69 @@ describe('dashboard API mode', () => {
     expect(host.textContent).toContain('Połączono z API.')
   })
 
+  it('updates the age and freshness of retained readings while the API is unavailable', async () => {
+    vi.useFakeTimers()
+    let available = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (!available) return new Response(null, { status: 503 })
+      return url.endsWith('/latest') ? latestResponse() : seriesResponse()
+    }))
+    await act(() => root.render(<App />))
+    await select('mode', 'api')
+    expect(host.textContent).toContain('Wiek odczytu 5 min')
+    expect(host.textContent).toContain('Świeże')
+
+    available = false
+    await act(() => vi.advanceTimersByTimeAsync(6 * 60_000))
+    expect(host.textContent).toContain('Dane z ostatniej udanej odpowiedzi')
+    expect(host.textContent).toContain('Wiek odczytu 11 min')
+    expect(host.textContent).not.toContain('Świeże')
+  })
+
+  it('restores the applied UTC window after leaving Measurements', async () => {
+    const fetcher = vi.fn(async (url: string) => url.endsWith('/latest') ? latestResponse() : seriesResponse())
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    await select('mode', 'api')
+    await goToMeasurements()
+    await select('hours', '6')
+    await apply('end_utc', '2026-12-08T12:05:01')
+    const url = fetcher.mock.lastCall?.[0]
+    expect(url).toBe('/api/v1/measurements?hours=6&end_utc=2026-12-08T12%3A05%3A01Z')
+    await act(() => {
+      window.history.replaceState(null, '', '#/przeglad')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    await goToMeasurements()
+
+    expect(host.querySelector<HTMLSelectElement>('select[name="hours"]')?.value).toBe('6')
+    const restoredEnd = host.querySelector<HTMLInputElement>('input[name="end_utc"]')!.value
+    expect(utcWindowEnd(restoredEnd)).toBe('2026-12-08T12:05:01Z')
+    expect(fetcher.mock.lastCall?.[0]).toBe(url)
+  })
+
+  it('aborts a timed out request and can retry immediately', async () => {
+    vi.useFakeTimers()
+    let signal: AbortSignal | null | undefined
+    const fetcher = vi.fn()
+      .mockImplementationOnce((_url: string, options: RequestInit) => {
+        signal = options.signal
+        return new Promise<Response>(() => {})
+      })
+      .mockResolvedValueOnce(seriesResponse())
+    vi.stubGlobal('fetch', fetcher)
+    await act(() => root.render(<App />))
+    await goToMeasurements()
+    await select('mode', 'api')
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+
+    expect(signal?.aborted).toBe(true)
+    expect(host.textContent).toContain('API nie odpowiedziało w ciągu 10 sekund.')
+    await act(() => host.querySelector<HTMLButtonElement>('.api-notice button')!.click())
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(host.textContent).toContain('Połączono z API.')
+  })
+
   it.each([422, 502])('shows an initial HTTP %s error without suggesting an empty result', async (status) => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status })))
     await act(() => root.render(<App />))

@@ -2,38 +2,51 @@ import { useEffect, useState } from 'react'
 import { ApiFailure } from './measurementsApi'
 
 const refreshMs = 60_000
+const timeoutMs = 10_000
 type Load<T> = (url: string, signal: AbortSignal) => Promise<T>
 type Phase = 'loading' | 'ready' | 'error'
 export type ApiRequestState<T> = {
   phase: Phase
   data?: T
-  error?: number | 'network' | 'response'
+  receivedAt?: number
+  error?: number | 'network' | 'response' | 'timeout'
 }
 
 function watchMeasurementRequest<T>(
   url: string, load: Load<T>, poll: boolean,
   onState: (state: ApiRequestState<T>) => void,
 ) {
-  const controller = new AbortController()
-  let busy = false
-  let data: T | undefined
+  let stopped = false
+  let cancelRequest: (() => void) | undefined
 
   async function refresh() {
-    if (busy || controller.signal.aborted) return
-    busy = true
-    onState({ phase: 'loading', data })
+    if (stopped || cancelRequest) return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let timedOut = false
+    cancelRequest = () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+    onState({ phase: 'loading' })
     try {
-      const result = await load(url, controller.signal)
-      if (!controller.signal.aborted) {
-        data = result
-        onState({ phase: 'ready', data })
-      }
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true
+          reject(new Error('Measurement request timed out'))
+          controller.abort()
+        }, timeoutMs)
+      })
+      const data = await Promise.race([load(url, controller.signal), deadline])
+      if (!stopped) onState({ phase: 'ready', data, receivedAt: performance.now() })
     } catch (error) {
-      if (!controller.signal.aborted) {
-        onState({ phase: 'error', data, error: error instanceof ApiFailure ? error.code : 'network' })
+      if (!stopped) {
+        const code = error instanceof ApiFailure ? error.code : 'network'
+        onState({ phase: 'error', error: timedOut ? 'timeout' : code })
       }
     } finally {
-      busy = false
+      clearTimeout(timer)
+      cancelRequest = undefined
     }
   }
 
@@ -41,7 +54,8 @@ function watchMeasurementRequest<T>(
   const timer = poll ? setInterval(() => { void refresh() }, refreshMs) : undefined
   return () => {
     clearInterval(timer)
-    controller.abort()
+    stopped = true
+    cancelRequest?.()
   }
 }
 
@@ -54,7 +68,7 @@ export function useApiMeasurements<T>(url: string, load: Load<T>, poll: boolean)
     return watchMeasurementRequest(url, load, poll, (next) => {
       setStored((previous) => ({
         url,
-        state: { ...next, data: next.data ?? (previous?.url === url ? previous.state.data : undefined) },
+        state: { ...(previous?.url === url && { data: previous.state.data, receivedAt: previous.state.receivedAt }), ...next },
       }))
     })
   }, [url, load, poll, attempt])
