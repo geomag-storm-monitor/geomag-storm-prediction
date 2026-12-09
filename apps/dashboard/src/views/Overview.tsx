@@ -7,7 +7,7 @@ import { Time } from '../components/Time'
 import type { DashboardSnapshot, ForecastEntry } from '../data/dashboardAdapter'
 import { blockMinutes, currentForecast, forecastStatus, readingsInWindow, readingStatus } from '../data/selectors'
 import { percent, timeRange } from '../lib/format'
-import { forecastHref } from '../lib/navigation'
+import { dashboardHref, forecastHref } from '../lib/navigation'
 
 function ProbabilityScale({ probability, threshold }: { probability: number; threshold: number }) {
   return (
@@ -61,10 +61,10 @@ export function CurrentForecastPanel({ forecast, api = false }: { forecast?: For
   )
 }
 
-export function RecentForecasts({ forecasts, api = false }: { forecasts: ForecastEntry[]; api?: boolean }) {
+export function RecentForecasts({ forecasts, api = false, runId }: { forecasts: ForecastEntry[]; api?: boolean; runId?: string }) {
   return (
     <Panel title="Ostatnie prognozy" icon="history" className="recent-panel"
-      action={<a className="text-link" href="#/historia">Otwórz historię<Icon name="arrow" /></a>}>
+      action={<a className="text-link" href={dashboardHref('historia', runId)}>Otwórz historię<Icon name="arrow" /></a>}>
       <ForecastTable forecasts={forecasts.slice(0, 3)} includeRun={api} />
     </Panel>
   )

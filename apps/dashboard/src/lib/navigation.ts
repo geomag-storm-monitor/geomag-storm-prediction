@@ -1,9 +1,14 @@
 import type { ForecastEntry } from '../data/dashboardAdapter'
 
-export function forecastHref(view: 'historia' | 'pomiary', block: ForecastEntry['forecast_time_utc'], runId?: string | null) {
-  const query = new URLSearchParams({ blok: block })
+export function dashboardHref(view: string, runId?: string | null, block?: string | null) {
+  const query = new URLSearchParams()
+  if (block) query.set('blok', block)
   if (runId) query.set('run_id', runId)
-  return `#/${view}?${query}`
+  return query.size ? `#/${view}?${query}` : `#/${view}`
+}
+
+export function forecastHref(view: 'historia' | 'pomiary', block: ForecastEntry['forecast_time_utc'], runId?: string | null) {
+  return dashboardHref(view, runId, block)
 }
 
 export function resolveForecastBlock(forecasts: ForecastEntry[], block: string | null) {
