@@ -88,7 +88,7 @@ export function Overview({ forecasts, mag, plasma, now, latest, interrupted }: D
                 <div className="quality-row" key={kind}>
                   <div><dt>{kind === 'mag' ? 'Pole magnetyczne' : 'Plazma'}</dt>
                     <dd>{entry.measurement ? <Time minute={entry.measurement.minute} seconds /> : '—'}</dd></div>
-                  <Status text={readingStatus(entry)} />
+                  <Status {...readingStatus(entry)} />
                 </div>
               )
             })}

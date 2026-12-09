@@ -29,7 +29,8 @@ export function metricValue(reading: Reading | undefined, metric: Metric) {
   return metric === 'speed' ? reading.speed_km_s : reading.density_cm3
 }
 
-export function readingStatus(latest: DashboardSnapshot['latest']['mag' | 'plasma']) {
-  if (!latest.measurement) return 'Brak pomiaru'
-  return latest.is_stale ? 'Nieaktualne' : 'Świeże'
+export function readingStatus(latest: DashboardSnapshot['latest']['mag' | 'plasma'], pastFreshnessWindow = false) {
+  if (!latest.measurement) return { text: 'Brak pomiaru', tone: 'neutral' } as const
+  if (latest.is_stale || pastFreshnessWindow) return { text: 'Nieaktualne', tone: 'stale' } as const
+  return { text: 'Świeże', tone: 'fresh' } as const
 }

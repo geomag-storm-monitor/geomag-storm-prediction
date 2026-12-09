@@ -16,6 +16,7 @@
   --text: #fafafa;
   --positive: #34d399;
   --negative: #f87171;
+  --stale: #fb923c;
   --sidebar: 52px;
   --topbar: 52px;
 }
@@ -149,6 +150,8 @@ button, select { cursor: pointer; }
 .status--positive i { color: var(--positive); }
 .status--negative i { color: var(--negative); }
 .status--neutral i { color: var(--secondary); }
+.status--fresh { color: var(--positive); }
+.status--stale { color: var(--stale); }
 .value-tag { color: var(--canvas); background: var(--text); }
 
 .workspace { max-width: 1440px; margin: auto; padding: 20px 16px 40px; outline: none; }
