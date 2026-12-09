@@ -14,7 +14,15 @@ Every Compose command for this file needs it. Then start the services:
 docker compose -f infrastructure/compose/compose.yaml up -d --wait
 ```
 
-This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The `api` service serves the stored measurements. The first start builds the collector and backend images. The containers start again with Docker Desktop until `stop` or `down`.
+This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The `api` service serves the stored measurements. The [streaming](../../apps/streaming/README.md) service archives them and publishes a forecast for each 3-hour block to `solarwind.forecasts.v1`; nothing reads that topic yet. The first start builds the collector, backend, and streaming images. The containers start again with Docker Desktop until `stop` or `down`.
+
+## Model
+
+The `streaming` service reads `models/kp-g1-v1/` from this computer; Git does not contain it, so [build it with the ML flow](../docker/README.md) first. Without it the service logs `No model in ...` and keeps restarting while the other services work. `up --wait` can still report success, so check its log. To leave it out:
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml up -d --wait kafka ingestion postgres consumer api
+```
 
 ## Application services
 
@@ -24,7 +32,7 @@ Rebuild after changing the code, because each image holds a copy of it:
 docker compose -f infrastructure/compose/compose.yaml up -d --wait --build
 ```
 
-Follow a log, or stop one service. Use `consumer` or `api` instead of `ingestion` for the others:
+Follow a log, or stop one service. Use `consumer`, `api`, or `streaming` instead of `ingestion` for the others:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml logs -f ingestion
@@ -36,7 +44,7 @@ docker compose -f infrastructure/compose/compose.yaml stop ingestion
 
 To start only the broker, add `kafka` after `up -d --wait`.
 
-`CERTIFICATE_VERIFY_FAILED` during the build or in the log means that something on the computer or network replaces HTTPS certificates, for example antivirus HTTPS scanning, which containers do not trust. Exclude `pypi.org`, `files.pythonhosted.org`, and `services.swpc.noaa.gov` from that scanning.
+`CERTIFICATE_VERIFY_FAILED` during the build or in the log means that something on the computer or network replaces HTTPS certificates, for example antivirus HTTPS scanning, which containers do not trust. Exclude `pypi.org`, `files.pythonhosted.org`, `repo1.maven.org`, and `services.swpc.noaa.gov` from that scanning.
 
 ## HTTP API
 
@@ -80,6 +88,6 @@ The password is set when the database is first created. Changing `.env` later do
 docker compose -f infrastructure/compose/compose.yaml down
 ```
 
-The `kafka-data` volume preserves topics and messages, and `postgres-data` preserves the database, between starts. Removing a volume deletes its data; `down -v` removes both.
+The `kafka-data` volume preserves topics and messages, `postgres-data` the database, and `streaming-data` the measurement archive and Spark checkpoint, between starts. Removing a volume deletes its data; `down -v` removes all three.
 
 See the [Apache Kafka single-node example](https://github.com/apache/kafka/blob/4.3.1/docker/examples/docker-compose-files/single-node/plaintext/docker-compose.yml) for the corresponding listener and controller settings.

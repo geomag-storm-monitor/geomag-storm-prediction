@@ -121,6 +121,25 @@ services:
       start_interval: 2s
     restart: unless-stopped
 
+  streaming:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/streaming.Dockerfile
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:19092"
+    volumes:
+      # Model wytrenowany lokalnie (nie ma go w Git), tylko do odczytu.
+      - ../../models:/app/models:ro
+      # Archiwum pomiarów i checkpoint Sparka.
+      - streaming-data:/data
+    depends_on:
+      kafka:
+        condition: service_healthy
+    # Czas na spokojne zatrzymanie strumienia.
+    stop_grace_period: 30s
+    restart: unless-stopped
+
 volumes:
   kafka-data:
   postgres-data:
+  streaming-data:
