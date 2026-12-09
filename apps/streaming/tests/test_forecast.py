@@ -44,6 +44,22 @@ def plasma(minutes_before, speed=450.0, density=5.0, **options):
     return message("plasma", minutes_before, (speed, density), **options)
 
 
+def tiny_model(spark):
+    """A tiny model of the same shape as the real one, which Git does not contain."""
+    columns = FEATURE_SETS["full"]
+    rows = [tuple([float(label * 5 + i) for i in range(len(columns))]) + (label,)
+            for label in (0, 1, 0, 1)]
+    model = fit(spark.createDataFrame(rows, [*columns, LABEL]),
+                {"family": "lr", "features": "full", "regParam": 0.1})
+    selection = {
+        "model_version": "test-model", "feature_version": "kp-features-v2",
+        "ordered_features": list(columns),
+        "validation_policy_metrics": {"probability_threshold": 0.5, "minimum_bz_minutes": 1,
+                                      "minimum_recent_bz_minutes": 1},
+    }
+    return model, selection
+
+
 class ForecastTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -51,19 +67,7 @@ class ForecastTest(unittest.TestCase):
                      .config("spark.sql.session.timeZone", "UTC")
                      .config("spark.sql.shuffle.partitions", "2")
                      .config("spark.ui.enabled", "false").getOrCreate())
-        # A tiny model of the same shape as the real one, which Git does not contain.
-        columns = FEATURE_SETS["full"]
-        rows = [tuple([float(label * 5 + i) for i in range(len(columns))]) + (label,)
-                for label in (0, 1, 0, 1)]
-        model = fit(cls.spark.createDataFrame(rows, [*columns, LABEL]),
-                    {"family": "lr", "features": "full", "regParam": 0.1})
-        selection = {
-            "model_version": "test-model", "feature_version": "kp-features-v2",
-            "ordered_features": list(columns),
-            "validation_policy_metrics": {"probability_threshold": 0.5, "minimum_bz_minutes": 1,
-                                          "minimum_recent_bz_minutes": 1},
-        }
-        cls.model, cls.selection = model, selection
+        cls.model, cls.selection = tiny_model(cls.spark)
 
     @classmethod
     def tearDownClass(cls):
