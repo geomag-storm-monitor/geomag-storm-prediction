@@ -1,4 +1,5 @@
 import type { LatestMeasurementsQuery, LatestMeasurementsResponse, MeasurementsQuery, MeasurementsResponse, UtcTimestamp } from './api-v1'
+import { getApiResponse } from './apiClient'
 import { adaptLatestMeasurements, adaptMeasurements } from './dashboardAdapter'
 
 const measurementsPath = '/api/v1/measurements'
@@ -26,26 +27,10 @@ export function utcWindowEnd(value: string): UtcTimestamp | undefined {
   if (new Date(parsed).toISOString().replace('.000Z', 'Z') === utc) return utc
 }
 
-export class ApiFailure extends Error {
-  constructor(readonly code: number | 'response') {
-    super(`Measurement API error: ${code}`)
-  }
-}
-
-async function get<T, Result>(url: string, signal: AbortSignal, adapt: (payload: T) => Result) {
-  const response = await fetch(url, { signal, cache: 'no-store' })
-  if (!response.ok) throw new ApiFailure(response.status)
-  try {
-    return adapt(await response.json() as T)
-  } catch {
-    throw new ApiFailure('response')
-  }
-}
-
 export function getMeasurements(url: string, signal: AbortSignal) {
-  return get<MeasurementsResponse, ReturnType<typeof adaptMeasurements>>(url, signal, adaptMeasurements)
+  return getApiResponse<MeasurementsResponse, ReturnType<typeof adaptMeasurements>>(url, signal, adaptMeasurements)
 }
 
 export function getLatestMeasurements(url: string, signal: AbortSignal) {
-  return get<LatestMeasurementsResponse, ReturnType<typeof adaptLatestMeasurements>>(url, signal, adaptLatestMeasurements)
+  return getApiResponse<LatestMeasurementsResponse, ReturnType<typeof adaptLatestMeasurements>>(url, signal, adaptLatestMeasurements)
 }

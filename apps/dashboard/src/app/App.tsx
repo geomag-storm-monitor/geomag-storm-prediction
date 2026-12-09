@@ -21,8 +21,8 @@ const viewKeys = Object.keys(views) as View[]
 function readRoute() {
   const [path, query] = window.location.hash.slice(2).split('?')
   const view = viewKeys.find((key) => key === path) ?? 'przeglad'
-  const block = new URLSearchParams(query).get('blok')
-  return { view, block }
+  const params = new URLSearchParams(query)
+  return { view, block: params.get('blok'), runId: params.get('run_id') }
 }
 
 export default function App() {
@@ -72,7 +72,7 @@ export default function App() {
       </header>
       <main className="workspace" id="main" tabIndex={-1} ref={main}>
         <div className="page-heading">
-          <div><h1>{view.title}</h1><p>{!demo && route.view === 'przeglad' ? 'Ostatnie pomiary wiatru słonecznego.' : view.description}</p></div>
+          <div><h1>{view.title}</h1><p>{view.description}</p></div>
         </div>
         {demo ? (
           <>
@@ -84,7 +84,7 @@ export default function App() {
               {route.view === 'historia' && <History {...data} block={block} />}
             </div>
           </>
-        ) : <ApiDashboard view={route.view} />}
+        ) : <ApiDashboard {...route} />}
       </main>
     </div>
   )
