@@ -14,7 +14,13 @@ A run is published at once and covers the 3 hours before the current 3-hour UTC 
 
 ## Run and check
 
-From the repository root, with the [local services](../../infrastructure/compose/README.md) running and a virtual environment in `.venv`:
+With the [local services](../../infrastructure/compose/README.md) running, publish a scenario from a container. It needs only Docker; the arguments below work after the scenario name too.
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml run --rm simulator storm
+```
+
+Or from the repository root with a virtual environment in `.venv`:
 
 ```powershell
 .venv\Scripts\python.exe -m pip install -r apps/simulator/requirements.txt

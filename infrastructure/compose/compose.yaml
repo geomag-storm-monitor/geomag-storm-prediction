@@ -139,6 +139,18 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
 
+  simulator:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/simulator.Dockerfile
+    # Usługa jednorazowa: nie startuje z "up", uruchamia ją "run".
+    profiles: ["tools"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:19092"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
 volumes:
   kafka-data:
   postgres-data:

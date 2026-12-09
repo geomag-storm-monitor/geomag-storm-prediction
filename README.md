@@ -32,7 +32,7 @@ docker compose -f infrastructure/compose/compose.yaml up -d --wait
 Publish a simulated scenario (`quiet`, `storm`, or `gap`) while the services run. Streaming forecasts it, and the result is served by the API under the printed `run_id`. [Details](apps/simulator/README.md)
 
 ```powershell
-.venv\Scripts\python.exe -m apps.simulator.src.simulate storm
+docker compose -f infrastructure/compose/compose.yaml run --rm simulator storm
 ```
 
 ## Contributing
