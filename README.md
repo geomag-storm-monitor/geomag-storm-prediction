@@ -23,6 +23,12 @@ With Docker Desktop started, run the historical ML flow and open Jupyter from th
 docker compose -f infrastructure/compose/compose.ml.yaml up --build
 ```
 
+To open only Jupyter and the executed notebooks, without running the pipeline again, use the command below. Open the `http://127.0.0.1:8888/tree?token=...` address from its log.
+
+```powershell
+docker compose -f infrastructure/compose/compose.ml.yaml up --no-deps jupyter
+```
+
 Start the local Kafka broker, PostgreSQL, the NOAA collector, the measurement consumer, and the HTTP API. Create the password file first, as described with the [log, test, and stop commands](infrastructure/compose/README.md).
 
 ```powershell
