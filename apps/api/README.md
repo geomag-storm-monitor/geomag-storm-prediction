@@ -1,11 +1,11 @@
 # Backend
 
-Stores measurements from Kafka in PostgreSQL and serves them over HTTP. Forecasts are not handled yet.
+Stores measurements from Kafka in PostgreSQL and serves them over HTTP. Forecasts can be stored, but the consumer does not read them and the API does not serve them yet.
 
 | File | Content |
 |---|---|
 | [src/schema.sql](src/schema.sql) | Table definition |
-| [src/store.py](src/store.py) | Creates the table and saves validated `measurement-v1` messages |
+| [src/store.py](src/store.py) | Creates the tables and saves validated `measurement-v1` and `forecast-v1` messages |
 | [src/consumer.py](src/consumer.py) | Reads `solarwind.measurements.v1` and saves each message |
 | [src/queries.py](src/queries.py) | Reads stored measurements back as `measurement-v1` messages |
 | [src/app.py](src/app.py) | HTTP API |
