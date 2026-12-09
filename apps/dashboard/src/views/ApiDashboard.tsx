@@ -8,7 +8,7 @@ import { forecastsUrl, getForecasts } from '../data/forecastsApi'
 import { getLatestMeasurements, getMeasurements, latestMeasurementsUrl, measurementsUrl, utcWindowEnd } from '../data/measurementsApi'
 import { blockMinutes, currentForecast, measurementStaleMinutes, readingsInWindow } from '../data/selectors'
 import { useApiRequest } from '../data/useApiRequest'
-import { resolveForecastBlock } from '../lib/navigation'
+import { dashboardHref, resolveForecastBlock } from '../lib/navigation'
 import { History } from './History'
 import { MeasurementCharts } from './Measurements'
 import { CurrentForecastPanel, RecentForecasts } from './Overview'
@@ -18,35 +18,16 @@ export function ApiDashboard({ view, block, runId }: {
   block: string | null
   runId: string | null
 }) {
-  const [selectedRun, setSelectedRun] = useState(runId ?? '')
   const [hours, setHours] = useState(3)
   const [fixedEnd, setFixedEnd] = useState<UtcTimestamp>()
-  const source = (block ? runId : selectedRun) || undefined
+  const source = runId ?? undefined
   const blockEnd = block && utcWindowEnd(block.slice(0, -1))
   const forecastEnd = blockEnd && blockEnd === block ? blockEnd : undefined
 
-  return (
-    <>
-      <form className="demo-controls" onSubmit={(event) => {
-        event.preventDefault()
-        const nextRun = String(new FormData(event.currentTarget).get('run_id') ?? '').trim()
-        setSelectedRun(nextRun)
-        if (block && nextRun !== (source ?? '')) window.location.hash = `#/${view}`
-      }}>
-        <div className="api-window-form">
-          <label className="select-field">Identyfikator symulacji (opcjonalny)
-            <input key={source ?? ''} name="run_id" className="control-input" defaultValue={source} />
-          </label>
-          <button type="submit" className="control-primary">Wybierz źródło</button>
-        </div>
-      </form>
-
-      {view === 'pomiary' ? (
-        <ApiMeasurements runId={source} hours={hours} fixedEnd={fixedEnd} forecastEnd={forecastEnd}
-          invalidBlock={Boolean(block && !forecastEnd)} setHours={setHours} setFixedEnd={setFixedEnd} />
-      ) : <ApiForecasts overview={view === 'przeglad'} runId={source} block={block} />}
-    </>
-  )
+  return view === 'pomiary' ? (
+    <ApiMeasurements runId={source} hours={hours} fixedEnd={fixedEnd} forecastEnd={forecastEnd}
+      invalidBlock={Boolean(block && !forecastEnd)} setHours={setHours} setFixedEnd={setFixedEnd} />
+  ) : <ApiForecasts overview={view === 'przeglad'} runId={source} block={block} />
 }
 
 function ApiForecasts({ overview, runId, block }: { overview: boolean; runId?: string; block: string | null }) {
@@ -89,7 +70,7 @@ function ApiForecasts({ overview, runId, block }: { overview: boolean; runId?: s
         <div className="overview-grid">
           {forecasts && <CurrentForecastPanel forecast={currentForecast(forecasts)} api />}
           <ApiOverview runId={runId} hasForecastPanel={forecasts !== undefined} />
-          {forecasts && <RecentForecasts forecasts={forecasts} api />}
+          {forecasts && <RecentForecasts forecasts={forecasts} api runId={runId} />}
         </div>
       ) : forecasts && forecastNow !== undefined && (
         <History key={`${runId ?? ''}:${block ?? ''}`} forecasts={forecasts} forecastNow={forecastNow}
@@ -157,7 +138,7 @@ function ApiMeasurements({ runId, hours, fixedEnd, forecastEnd, invalidBlock, se
         <div>
           <p><strong>Okno wejściowe prognozy</strong></p>
           <p>Pomiary z trzech godzin przed początkiem bloku, odebrane najpóźniej w chwili jego rozpoczęcia.</p>
-          <a className="text-link" href="#/pomiary">Zmień zakres pomiarów</a>
+          <a className="text-link" href={dashboardHref('pomiary', runId)}>Zmień zakres pomiarów</a>
         </div>
       ) : <>
         <label className="select-field">Liczba godzin

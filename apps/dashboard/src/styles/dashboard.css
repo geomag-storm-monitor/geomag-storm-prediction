@@ -192,6 +192,7 @@ select,
 select { max-width: 100%; }
 .control-input { min-width: 0; max-width: 100%; color-scheme: dark; }
 .api-window-form, .api-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.simulation-status { min-width: 0; overflow-wrap: anywhere; }
 .api-notice { justify-content: space-between; padding: 10px 16px; }
 .api-notice strong { display: block; }
 .api-notice span { color: var(--secondary); }

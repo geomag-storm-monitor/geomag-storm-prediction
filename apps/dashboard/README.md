@@ -31,10 +31,21 @@ Select **API** from **Tryb** in the header. When developing the frontend with Vi
 - **Historia** lists the eight most recent forecast blocks served by the API in its original order. Filter them by time or model result, then select a row for the UTC issue time and target window, model version, and provenance. The list is empty until a forecast reaches storage. Check that the local model is installed and the streaming producer and consumer are running. A stored block can report insufficient data and have no probability.
 - Use **Zobacz pomiary w oknie wejściowym** in the current forecast or history details to open the three-hour measurement window ending at that block's start in UTC. The link carries the simulation run when applicable. The view excludes measurements at the block start and measurements received after it. These readings describe the available input window. They may differ from the samples used by the model.
 - **Pomiary** shows a configurable window from 1 to 24 hours. To select a historical window, enter its exclusive end in **Koniec okna (UTC, opcjonalny)** and select **Zastosuj**. Clear the end field and apply again to resume the rolling window.
-- For a known simulation run, enter its ID and click **Wybierz źródło**. Apply an empty ID to view real data.
-- The applied measurements window stays selected when you navigate between views in API mode.
+- The applied measurements window stays selected when you navigate between views within the same data source.
 - Forecasts, rolling measurement windows, and latest readings refresh every 60 seconds. A request times out after 10 seconds. If a request fails, **Ponów** requests the same data again. Retained results show the time of the last successful response. A retained forecast expires when its target window ends.
 - Select **Demo** to play local scenarios and inspect example forecasts offline.
+
+## View a simulation run
+
+With the local stack and streaming model running, publish a scenario from the repository root:
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml run --rm simulator storm --run-id dashboard-storm
+```
+
+In **Tryb**, select **Symulacja**, enter the printed `run_id` (here `dashboard-storm`), and click **Pokaż symulację**. You can also open [the run directly](http://127.0.0.1:8080/#/historia?run_id=dashboard-storm). The URL keeps the run ID across views and all three API endpoints receive it. Use **API** to return to real data or **Demo** to play offline scenarios.
+
+The simulator publishes measurements for the hours leading into its printed forecast block. In **Historia**, open a forecast and follow **Zobacz pomiary w oknie wejściowym** to see those hours even after the rolling window has passed. You can also set the block start as **Koniec okna** in **Pomiary**. The forecast usually appears within two minutes. These results come from synthetic inputs and are labeled as simulated.
 
 ## Walk through the demo
 
