@@ -1,12 +1,12 @@
 # Backend
 
-Stores measurements from Kafka in PostgreSQL and serves them over HTTP. Forecasts can be stored, but the consumer does not read them and the API does not serve them yet.
+Stores measurements and forecasts from Kafka in PostgreSQL and serves the measurements over HTTP. The API does not serve forecasts yet.
 
 | File | Content |
 |---|---|
 | [src/schema.sql](src/schema.sql) | Table definition |
 | [src/store.py](src/store.py) | Creates the tables and saves validated `measurement-v1` and `forecast-v1` messages |
-| [src/consumer.py](src/consumer.py) | Reads `solarwind.measurements.v1` and saves each message |
+| [src/consumer.py](src/consumer.py) | Reads `solarwind.measurements.v1` and `solarwind.forecasts.v1` and saves each message |
 | [src/queries.py](src/queries.py) | Reads stored measurements back as `measurement-v1` messages |
 | [src/app.py](src/app.py) | HTTP API |
 
@@ -26,7 +26,7 @@ Then open <http://127.0.0.1:8000/api/v1/measurements/latest>, or <http://127.0.0
 
 ## Consumer
 
-The consumer group is `measurement-storage`. An offset is committed only after its message was stored or rejected, so a message can be delivered again but is not skipped by a restart. Messages that are not valid `measurement-v1` are logged and skipped. A database failure ends the program: in Compose, Docker restarts it until PostgreSQL is available; outside Docker, start it again. During a Kafka outage it keeps running and continues when the broker returns. Messages that Kafka has deleted after its retention time cannot be read again. After a forced stop, Kafka can take about 45 seconds to hand the topic to the next start.
+One consumer reads both topics in the group `measurement-storage`. An offset is committed only after its message was stored or rejected, so a message can be delivered again but is not skipped by a restart. Messages that are not valid for their topic's contract are logged and skipped. Streaming can publish a block's forecast again after a restart; the first one stored is kept. Until the first forecast is published the forecast topic may not exist; the consumer logs a warning, keeps storing measurements, and can take about 5 minutes to notice the new topic. A database failure ends the program: in Compose, Docker restarts it until PostgreSQL is available; outside Docker, start it again. During a Kafka outage it keeps running and continues when the broker returns. Messages that Kafka has deleted after its retention time cannot be read again. After a forced stop, Kafka can take about 45 seconds to hand the topic to the next start.
 
 `KAFKA_BOOTSTRAP_SERVERS`, `PGHOST`, `PGUSER`, `PGDATABASE`, and `PGPASSWORD` configure the connections. All but the password default to the local services. The [local Compose configuration](../../infrastructure/compose/README.md) runs it as the `consumer` service.
 

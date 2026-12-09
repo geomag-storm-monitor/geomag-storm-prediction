@@ -1,4 +1,4 @@
-"""Read measurement messages from Kafka and store them in PostgreSQL.
+"""Read measurement and forecast messages from Kafka and store them in PostgreSQL.
 
 A Kafka offset is committed only after its message was stored or rejected. A database or
 Kafka failure ends the program, and the next start reads the uncommitted messages again.
@@ -15,8 +15,9 @@ from confluent_kafka import Consumer
 from apps.api.src import store
 from packages.contracts.src import messages
 
-# Kafka remembers the reading position under this name.
+# Kafka remembers the reading positions under this name. Renaming it would read everything again.
 GROUP_ID = "measurement-storage"
+TOPICS = [messages.MEASUREMENT_TOPIC, messages.FORECAST_TOPIC]
 log = logging.getLogger("consumer")
 
 
@@ -28,12 +29,15 @@ def store_next(consumer, connection, timeout=1.0):
     if record.error():  # a notice from Kafka, not a message
         log.warning("Kafka: %s", record.error())
         return None
+    # The topic says what the message is.
+    save = store.save_forecast if record.topic() == messages.FORECAST_TOPIC else store.save_measurement
     try:
-        added = store.save_measurement(connection, json.loads(record.value()))
+        added = save(connection, json.loads(record.value()))
         outcome = "stored" if added else "duplicate"
     # A message that can never be stored is skipped, so that it does not block later ones.
     except (TypeError, ValueError, psycopg.DataError) as error:
-        log.warning("rejected the message at offset %d: %s", record.offset(), error)
+        log.warning("rejected the message at offset %d of %s: %s",
+                    record.offset(), record.topic(), error)
         outcome = "rejected"
     consumer.commit(message=record, asynchronous=False)
     return outcome
@@ -61,8 +65,8 @@ def main():
             "enable.auto.commit": False,  # this program commits, after storing
             "auto.offset.reset": "earliest",  # a new group starts with the oldest message
         })
-        consumer.subscribe([messages.MEASUREMENT_TOPIC])
-        log.info("reading %s", messages.MEASUREMENT_TOPIC)
+        consumer.subscribe(TOPICS)
+        log.info("reading %s", " and ".join(TOPICS))
         try:
             run(consumer, connection)
         except KeyboardInterrupt:
