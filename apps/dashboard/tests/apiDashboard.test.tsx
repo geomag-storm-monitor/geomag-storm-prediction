@@ -83,6 +83,22 @@ describe('dashboard API mode', () => {
     })
   }
 
+  it('shows the advancing UTC clock in API mode and the scenario clock in Demo', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-09T08:13:59Z') })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => exampleApi(url)))
+    await act(() => root.render(<App />))
+    const clock = () => host.querySelector('.topbar-clock time')?.textContent
+    expect(clock()).toBe('12:05 UTC')
+
+    await select('mode', 'api')
+    expect(clock()).toBe('08:13 UTC')
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(clock()).toBe('08:14 UTC')
+
+    await select('mode', 'demo')
+    expect(clock()).toBe('12:05 UTC')
+  })
+
   it('leaves demo offline, uses independent latest states and does not fetch for slider input', async () => {
     const fetcher = vi.fn(async (url: string) => exampleApi(url))
     vi.stubGlobal('fetch', fetcher)

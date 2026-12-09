@@ -147,10 +147,10 @@ button, select { cursor: pointer; }
   background: currentColor;
 }
 .status { color: #b7b7b7; }
-.status--positive i { color: var(--positive); }
-.status--negative i { color: var(--negative); }
 .status--neutral i { color: var(--secondary); }
+.status--positive,
 .status--fresh { color: var(--positive); }
+.status--negative { color: var(--negative); }
 .status--stale { color: var(--stale); }
 .value-tag { color: var(--canvas); background: var(--text); }
 

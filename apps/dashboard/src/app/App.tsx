@@ -25,6 +25,21 @@ function readRoute() {
   return { view, block: params.get('blok'), runId: params.get('run_id') }
 }
 
+function currentMinute() {
+  return Math.floor(Date.now() / 60_000)
+}
+
+function ApiClock() {
+  const [minute, setMinute] = useState(currentMinute)
+
+  useEffect(() => {
+    const timer = setInterval(() => setMinute(currentMinute()), 1_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return <Time minute={minute} />
+}
+
 export default function App() {
   const [route, setRoute] = useState(readRoute)
   const [mode, setMode] = useState<'demo' | 'api'>('demo')
@@ -67,7 +82,9 @@ export default function App() {
             </select>
           </label>
           {demo && <span className="demo-badge"><i aria-hidden="true" />Dane demo</span>}
-          {demo && <span className="topbar-clock" title="Czas scenariusza"><Icon name="clock" /><Time minute={data.now} /></span>}
+          <span className="topbar-clock" title={demo ? 'Czas scenariusza' : 'Aktualny czas UTC'}>
+            <Icon name="clock" />{demo ? <Time minute={data.now} /> : <ApiClock />}
+          </span>
         </div>
       </header>
       <main className="workspace" id="main" tabIndex={-1} ref={main}>
