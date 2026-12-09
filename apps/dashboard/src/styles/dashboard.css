@@ -175,6 +175,7 @@ button, select { cursor: pointer; }
 .playback { gap: 7px; }
 .playback-status { margin-right: 5px; color: var(--secondary); font-size: 12px; }
 select,
+.control-input,
 .control-primary,
 .control-icon {
   min-height: 32px;
@@ -186,6 +187,14 @@ select,
   transition: background-color 100ms, border-color 100ms;
 }
 select { max-width: 100%; }
+.control-input { min-width: 0; max-width: 100%; color-scheme: dark; }
+.api-window-form, .api-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.api-notice { justify-content: space-between; padding: 10px 16px; }
+.api-notice strong { display: block; }
+.api-notice span { color: var(--secondary); }
+.api-forecast { margin-bottom: 16px; }
+.demo-controls .source { overflow-wrap: anywhere; min-width: 0; }
+.topbar-status { flex-wrap: wrap; justify-content: flex-end; }
 select:hover, .control-icon:hover { background: var(--subtle); border-color: var(--highlight); }
 .control-primary, .control-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .control-primary { min-width: 87px; background: var(--text); color: var(--canvas); border-color: var(--text); font-weight: 500; }

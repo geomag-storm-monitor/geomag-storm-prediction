@@ -25,18 +25,28 @@ function reading<T extends Measurement>(record: T): Reading<T> {
   return { ...record, minute: toMinute(record.measurement_time_utc), received: toMinute(record.received_at_utc) }
 }
 
-export function adaptDashboard({ measurements, latest, forecasts }: DashboardResponses) {
+export function adaptMeasurements(measurements: MeasurementsResponse) {
   return {
     now: toMinute(measurements.generated_at_utc),
-    forecastNow: toMinute(forecasts.generated_at_utc),
     mag: measurements.mag.map(reading),
     plasma: measurements.plasma.map(reading),
-    latest: {
-      now: toMinute(latest.generated_at_utc),
-      staleAfterMinutes: latest.stale_after_seconds / 60,
-      mag: { ...latest.mag, measurement: latest.mag.measurement && reading(latest.mag.measurement) },
-      plasma: { ...latest.plasma, measurement: latest.plasma.measurement && reading(latest.plasma.measurement) },
-    },
+  }
+}
+
+export function adaptLatestMeasurements(latest: LatestMeasurementsResponse) {
+  return {
+    now: toMinute(latest.generated_at_utc),
+    staleAfterMinutes: latest.stale_after_seconds / 60,
+    mag: { ...latest.mag, measurement: latest.mag.measurement && reading(latest.mag.measurement) },
+    plasma: { ...latest.plasma, measurement: latest.plasma.measurement && reading(latest.plasma.measurement) },
+  }
+}
+
+export function adaptDashboard({ measurements, latest, forecasts }: DashboardResponses) {
+  return {
+    ...adaptMeasurements(measurements),
+    latest: adaptLatestMeasurements(latest),
+    forecastNow: toMinute(forecasts.generated_at_utc),
     forecasts: forecasts.forecasts.map((record): ForecastEntry => ({
       ...record,
       start: toMinute(record.forecast_time_utc),
@@ -47,3 +57,5 @@ export function adaptDashboard({ measurements, latest, forecasts }: DashboardRes
 }
 
 export type DashboardSnapshot = ReturnType<typeof adaptDashboard>
+export type MeasurementSeries = ReturnType<typeof adaptMeasurements>
+export type LatestReadings = ReturnType<typeof adaptLatestMeasurements>

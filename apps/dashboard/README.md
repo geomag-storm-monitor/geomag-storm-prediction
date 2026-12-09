@@ -17,7 +17,18 @@ Open the localhost URL printed by Vite.
 
 Run `npm run lint` to check the source and `npm run build` to type-check and create the production bundle in `dist/`. Run `npm run preview` to serve that bundle locally.
 
-Run `npm test` to check the synthetic scenarios, measurement windows and freshness, UTC display, and forecast links.
+Run `npm test` to check the demo scenarios, API integration, UTC display, and forecast links.
+
+## Read measurements from the local API
+
+Start the services as described in the [Compose setup](../../infrastructure/compose/README.md), then start Vite with `npm run dev` and select **API** from **Tryb** in the header. The Vite development server forwards relative `/api` requests to `http://127.0.0.1:8000`. Keep the dashboard development server on loopback because it proxies the local unauthenticated API.
+
+- **Przegląd** shows the latest readings and three hours of measurements. The two requests report their status independently.
+- **Pomiary** shows a configurable window from 1 to 24 hours. To select a historical window, enter its exclusive end in **Koniec okna (UTC, opcjonalny)** and select **Zastosuj**. Clear the end field and apply again to resume the rolling window.
+- For a known simulation run, enter its ID and click **Wybierz źródło**. Apply an empty ID to view real measurements.
+- The applied measurements window stays selected when you navigate between views in API mode.
+- Rolling windows and latest readings refresh every 60 seconds. A request times out after 10 seconds. If a request fails, **Ponów** requests the same data again. Retained readings show the time of the last successful response, and their displayed age continues to advance.
+- Select **Demo** to play local scenarios and inspect example forecasts. Forecasts from the API are pending a future endpoint.
 
 ## Walk through the demo
 
@@ -29,10 +40,10 @@ The sidebar opens the overview, measurements, and forecast history. The header l
 
 ## Source layout
 
-- `src/app/` assembles the dashboard and handles navigation. It calls the demo data hook once for all views.
-- `src/views/` contains the overview, measurements, and history. Filters and sample selection stay within their respective views.
+- `src/app/` assembles the dashboard and handles navigation and mode selection.
+- `src/views/` contains the overview, measurements, and history. The measurements view keeps sample selection local and uses the selected time window to request data in API mode.
 - `src/components/` holds reusable UI, including charts, forecast tables, and demo controls.
-- `src/data/` holds the API types, local scenarios, playback, adapter, and selectors.
+- `src/data/` holds the API types, HTTP client, request lifecycle, adapter, local scenarios, playback, and selectors.
 - `src/lib/` and `src/styles/` contain formatting, forecast links, and dashboard styling.
 
 ## API v1 types
@@ -49,6 +60,6 @@ function magneticSeries(response: MeasurementsResponse) {
 }
 ```
 
-`hours` accepts whole numbers from 1 to 24 and defaults to 3. `end_utc` is exclusive and defaults to the server's response time. `limit` accepts whole numbers from 1 to 100 and defaults to 8. Omit `run_id` for real data or supply a simulation run ID. These types describe payloads at compile time. The documented ranges and timestamp validity are rules for the future API integration. [API specification](../../packages/contracts/api.md)
+`hours` accepts whole numbers from 1 to 24 and defaults to 3. `end_utc` is exclusive and defaults to the server's response time. The forecast contract defines a `limit` from 1 to 100 with a default of 8. Omit `run_id` for real data or supply a simulation run ID. [API specification](../../packages/contracts/api.md)
 
 The adapter in `src/data/dashboardAdapter.ts` consumes the three typed responses, keeps their records intact, and adds numeric timestamps for filtering and plotting. Each stream has its own times and freshness. A null value or rejected quality flag breaks the chart line. The line also breaks when consecutive samples are farther apart than the latest response's freshness window. The forecast window includes only records received by the block start. The views format probabilities and thresholds as percentages. `npm run build` checks the API type cases in `tests/api-v1.types.ts` against representative examples.

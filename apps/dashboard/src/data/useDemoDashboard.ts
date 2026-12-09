@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { adaptDashboard } from './dashboardAdapter'
 import { demoResponses, finalMinute, initialMinute, recoveryMinute, type Scenario } from './demo'
 
-export function useDemoDashboard() {
+export function useDemoDashboard(enabled = true) {
   const [scenario, setScenario] = useState<Scenario>('quiet')
   const [minute, setMinute] = useState(initialMinute)
   const [playing, setPlaying] = useState(false)
-  const active = playing && minute < finalMinute
+  const active = enabled && playing && minute < finalMinute
   const snapshot = useMemo(() => adaptDashboard(demoResponses(scenario, minute)), [scenario, minute])
 
   useEffect(() => {
