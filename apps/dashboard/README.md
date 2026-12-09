@@ -2,6 +2,10 @@
 
 This React and TypeScript dashboard uses Vite for development and builds, and Oxlint for linting. The offline demo starts with the three [shared API v1 JSON examples](../../packages/contracts/examples/api) and also offers simulated scenarios. See the [design system](design.md).
 
+## Run with Docker Compose
+
+Follow the [Compose setup](../../infrastructure/compose/README.md#dashboard) to start the dashboard and local data services. Open [the dashboard](http://127.0.0.1:8080/) and select **API** from **Tryb**. Docker builds the frontend and serves it with a proxy to the API.
+
 ## Local development
 
 Use Node.js 20.19+ on the Node 20 line or Node.js 22.12 or later, with npm.
@@ -21,7 +25,7 @@ Run `npm test` to check the demo scenarios, API integration, UTC display, and fo
 
 ## Read measurements and forecasts from the local API
 
-Start the services as described in the [Compose setup](../../infrastructure/compose/README.md), then start Vite with `npm run dev` and select **API** from **Tryb** in the header. The Vite development server forwards relative `/api` requests to `http://127.0.0.1:8000`. Keep the dashboard development server on loopback because it proxies the local unauthenticated API.
+Select **API** from **Tryb** in the header. When developing the frontend with Vite, start the data services as described in the [Compose setup](../../infrastructure/compose/README.md). Vite forwards relative `/api` requests to `http://127.0.0.1:8000`. Keep the development server on loopback because it proxies the local unauthenticated API.
 
 - **Przegląd** shows the current application forecast, three recent blocks, the latest readings and three hours of measurements. The forecast and measurement requests report their status and response times independently.
 - **Historia** lists the eight most recent forecast blocks served by the API in its original order. Filter them by time or model result, then select a row for the UTC issue time and target window, model version, and provenance. The list is empty until a forecast reaches storage. Check that the local model is installed and the streaming producer and consumer are running. A stored block can report insufficient data and have no probability.

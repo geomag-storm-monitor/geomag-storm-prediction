@@ -1,0 +1,11 @@
+# Include only the frontend build inputs, demo fixtures, and proxy configuration.
+**
+!apps/dashboard/package.json
+!apps/dashboard/package-lock.json
+!apps/dashboard/index.html
+!apps/dashboard/tsconfig*.json
+!apps/dashboard/vite.config.ts
+!apps/dashboard/src/**
+!apps/dashboard/tests/**
+!packages/contracts/examples/api/*.json
+!infrastructure/docker/dashboard.nginx.conf

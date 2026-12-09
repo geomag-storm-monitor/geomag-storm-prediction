@@ -121,6 +121,23 @@ services:
       start_interval: 2s
     restart: unless-stopped
 
+  dashboard:
+    profiles: ["dashboard"]
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/dashboard.Dockerfile
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
   streaming:
     build:
       context: ../..

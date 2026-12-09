@@ -16,6 +16,18 @@ docker compose -f infrastructure/compose/compose.yaml up -d --wait
 
 This starts Kafka, PostgreSQL, and, once Kafka is healthy, the [NOAA collector](../../apps/ingestion/README.md), which publishes real measurements to `solarwind.measurements.v1`. The [consumer](../../apps/api/README.md) stores them in PostgreSQL once both are healthy. The `api` service serves the stored measurements and forecasts. The [streaming](../../apps/streaming/README.md) service archives them and publishes a forecast for each 3-hour block to `solarwind.forecasts.v1`, which the consumer stores. The first start builds the collector, backend, and streaming images. The containers start again with Docker Desktop until `stop` or `down`.
 
+## Dashboard
+
+Start the local stack with the optional dashboard profile:
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml --profile dashboard up -d --wait
+```
+
+Open [the dashboard](http://127.0.0.1:8080/) and select **API** under **Tryb**. The image builds the dashboard with Node.js and serves the static files with Nginx after the API passes its health check. Compose publishes the dashboard port on loopback. Nginx forwards `/api/` to `api:8000` on the Compose network.
+
+After editing the dashboard, rebuild its image with `docker compose -f infrastructure/compose/compose.yaml --profile dashboard up -d --wait --build dashboard`. For live frontend editing, use the [Vite development server](../../apps/dashboard/README.md#local-development).
+
 ## Model
 
 The `streaming` service reads `models/kp-g1-v1/` from this computer; Git does not contain it, so [build it with the ML flow](../docker/README.md) first. Without it the service logs `No model in ...` and keeps restarting while the other services work. `up --wait` can still report success, so check its log. To leave it out:
@@ -87,6 +99,8 @@ The password is set when the database is first created. Changing `.env` later do
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml down
 ```
+
+Include `--profile dashboard` before `down` if you enabled the dashboard profile.
 
 The `kafka-data` volume preserves topics and messages, `postgres-data` the database, and `streaming-data` the measurement archive and Spark checkpoint, between starts. Removing a volume deletes its data; `down -v` removes all three.
 
