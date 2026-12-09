@@ -1,6 +1,6 @@
 # Streaming
 
-Keeps a Parquet archive of the measurements in Kafka and publishes a `forecast-v1` message for each 3-hour block to `solarwind.forecasts.v1`. [src/live.py](src/live.py) runs both; no container runs it yet.
+Keeps a Parquet archive of the measurements in Kafka and publishes a `forecast-v1` message for each 3-hour block to `solarwind.forecasts.v1`. [src/live.py](src/live.py) runs both, as the `streaming` service of the [local Compose configuration](../../infrastructure/compose/README.md).
 
 | File | Content |
 |---|---|
@@ -12,7 +12,7 @@ The forecast for `[t, t+3h)` uses measurements from `[t−3h, t)` received no la
 
 The forecast of the current block is computed once the archive holds a real measurement received after the block started: Kafka keeps the collector's order, so the inputs are complete. Without one it is computed 15 minutes after the block (or the program) started from what there is, usually as `insufficient_data`. Blocks that ended while the program was stopped are not forecast. A restart publishes the current block again with the same `event_id` and a new `issued_at_utc`, so the reader must keep one row per `event_id`. A failed publication is retried every 15 seconds while archiving goes on. Simulation runs are not forecast yet.
 
-The archive has one folder per measurement day and defaults to `data/archive/measurements`; the Kafka position is kept in `checkpoints/measurement-archive`. Git ignores both. Invalid messages are logged and left out, and repeated deliveries stay in the archive. After a stop longer than Kafka's retention, the stream warns and continues without the deleted messages. `KAFKA_BOOTSTRAP_SERVERS`, `ARCHIVE_PATH`, `CHECKPOINT_PATH`, `TRIGGER`, and `MODEL_PATH` change the defaults. Reading and writing Kafka needs the connector `org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.5`, which the ML image does not include.
+The archive has one folder per measurement day, and Spark keeps the Kafka position in a checkpoint. In Compose both are in the `streaming-data` volume; outside it they default to `data/archive/measurements` and `checkpoints/measurement-archive`, which Git ignores. Delete them only together: a new archive with an old checkpoint lacks the earlier messages, and an old archive with a new checkpoint silently skips new ones. Each batch adds a file and nothing compacts or expires them. Invalid messages are logged and left out, and repeated deliveries stay in the archive. After a stop longer than Kafka's retention, the stream warns and continues without the deleted messages. `KAFKA_BOOTSTRAP_SERVERS`, `ARCHIVE_PATH`, `CHECKPOINT_PATH`, `TRIGGER`, and `MODEL_PATH` change the defaults. Reading and writing Kafka needs the connector `org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.5`; [streaming.Dockerfile](../../infrastructure/docker/streaming.Dockerfile) includes it, the ML image does not.
 
 The model is read from `models/kp-g1-v1/`, which Git does not contain; [build it with the ML flow](../../infrastructure/docker/README.md).
 

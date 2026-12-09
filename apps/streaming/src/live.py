@@ -88,18 +88,23 @@ class BlockForecasts:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("py4j").setLevel(logging.WARNING)
+    model_path = Path(os.environ.get("MODEL_PATH", "models/kp-g1-v1"))
+    if not (model_path / "selection.json").is_file():  # check before the slow Spark start
+        raise SystemExit(f"No model in {model_path}. Build it with the ML flow, "
+                         "see infrastructure/docker/README.md.")
     spark = (
         SparkSession.builder.appName("solar wind stream")
         .master(os.environ.get("SPARK_MASTER", "local[2]"))
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.shuffle.partitions", "2")
         .config("spark.ui.enabled", "false")
+        .config("spark.ui.showConsoleProgress", "false")  # progress bars clutter the log
         .getOrCreate()
     )
     spark.sparkContext.setLogLevel("WARN")
     servers = os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:9092")
     archive_path = os.environ.get("ARCHIVE_PATH", "data/archive/measurements")
-    model, selection = forecast.load_model(Path(os.environ.get("MODEL_PATH", "models/kp-g1-v1")))
+    model, selection = forecast.load_model(model_path)
     query = archive.start_archive(
         spark, servers, archive_path,
         os.environ.get("CHECKPOINT_PATH", "checkpoints/measurement-archive"),

@@ -1,0 +1,6 @@
+# Send only the streaming code, the shared packages, and the dependency list to the build.
+**
+!apps/streaming/requirements.txt
+!apps/streaming/src/*.py
+!packages/contracts/src/*.py
+!packages/features/src/*.py

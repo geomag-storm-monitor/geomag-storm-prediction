@@ -7,7 +7,7 @@
 | [examples/](examples/) | One JSON example per message case; the values are illustrative, not measurements or model outputs |
 | [api.md](api.md) | API responses for the dashboard, with examples in [examples/api/](examples/api/) |
 
-[Ingestion](../../apps/ingestion/README.md) publishes measurement messages. The other live applications are not implemented yet; for them these contracts describe the expected exchange.
+[Ingestion](../../apps/ingestion/README.md) publishes measurement messages, the [API consumer](../../apps/api/README.md) stores them, and [streaming](../../apps/streaming/README.md) publishes forecasts. The simulator and the reading of forecasts are not implemented yet; for them these contracts describe the expected exchange.
 
 ## Topics
 
