@@ -81,8 +81,11 @@ def read_dscovr_minutes(paths, product, start, end):
     return values
 
 
-def parse_omni(rows, start):
-    """Return OMNI values with measurement-time minutes (centre of the 5-min average, unshifted)."""
+def parse_omni(rows, start, cadence_minutes=5):
+    """Return OMNI values with measurement-time minutes (centre of the average, unshifted).
+
+    HRO 1-min and 5-min files share the first 46 columns; the record centre is half the cadence.
+    """
     rows = np.atleast_2d(np.asarray(rows, dtype=float))
     if rows.shape[1] < OMNI_COLUMNS:
         raise ValueError(f"Expected {OMNI_COLUMNS} OMNI columns, got {rows.shape[1]}")
@@ -91,7 +94,7 @@ def parse_omni(rows, start):
     tag = year_start + (rows[:, 1] - 1) * 1440 + rows[:, 2] * 60 + rows[:, 3]
     shift = rows[:, OMNI_TIMESHIFT]
     has_shift = shift != OMNI_TIMESHIFT_FILL
-    measured = np.where(has_shift, tag + 2.5 - shift / 60, np.nan)
+    measured = np.where(has_shift, tag + cadence_minutes / 2 - shift / 60, np.nan)
     values = {}
     for name, (*_, column, fill) in FIELDS.items():
         series = rows[:, column]
