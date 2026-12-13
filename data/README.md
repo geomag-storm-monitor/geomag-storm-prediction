@@ -10,3 +10,4 @@ Ignored local inputs for the Kp feature analysis (#45). Each raw directory recor
 - `raw/kp-gfz/Kp_defYYYY.wdc`: GFZ definitive Kp, 1998-2026, CC BY 4.0 (Matzka et al., 2021, doi:10.5880/Kp.0001).
 - `raw/omni2/omni2_YYYY.dat` and `omni2.text`: NASA OMNI2 hourly, 1998-2026, used for Dst and F10.7.
 - `processed/omni-1min/`: minute values at L1 measurement time built by `python -m ml.training.omni_sources`; `provenance.json` records input checksums, the time rule, units and coverage.
+- `processed/kp-feature-pool/`: 3-hour block table 1998-2025 with the candidate feature pool and the GFZ label, built by `python -m ml.evaluation.kp_feature_pool`; `provenance.json` lists input checksums, features and caveats. 2026 is refused as the test period.
