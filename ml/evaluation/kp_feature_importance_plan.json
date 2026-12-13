@@ -170,7 +170,8 @@
       "events",
       "rows"
     ],
-    "threshold": "maximize F1 on the chronologically last 20 % of each fold's training rows; apply unchanged to the validation fold"
+    "threshold": "maximize F1 on the chronologically last 20 % of each fold's training rows; apply unchanged to the validation fold",
+    "threshold_tuning_fraction": 0.2
   },
   "importance": {
     "univariate": [
@@ -202,7 +203,9 @@
       ],
       "report": "order in which features enter, per fold; a cross-check of forward selection"
     },
-    "stability": "Spearman correlation of permutation rankings between folds and between gradient boosting and random forest"
+    "stability": "Spearman correlation of permutation rankings between folds and between gradient boosting and random forest",
+    "redundancy_max_distance": 0.1,
+    "mutual_information_sample_rows": 20000
   },
   "groups_note": "Groups follow the data each feature needs, so they map to collector and source decisions. No group is a starting point for selection.",
   "reference_sets": {
@@ -236,7 +239,10 @@
       "model": "gradient_boosting with max_iter 100 (other parameters as in models)",
       "score": "mean validation average precision over the two selection folds",
       "step": "add the cluster representative that raises the score most",
-      "stop": "best gain below 0.005 or 20 features"
+      "stop": "best gain below 0.005 or 20 features",
+      "max_iter": 100,
+      "min_gain": 0.005,
+      "max_features": 20
     },
     "step_3_pruning": "drop a selected feature if permutation importance <= 0 in both selection folds for both gradient boosting and random forest",
     "step_4_confirmation": "selected set vs app_v2_reference vs full_pool with all three models in every cycle fold and the forward fold",
@@ -247,6 +253,8 @@
       "Density, pressure and temperature differ between instruments (Wind about 1.5 x ACE density).",
       "Cycle folds use future cycles for training; the forward fold is the time-ordered check.",
       "Selection scores on cycles 23 and 24 are optimistic; cycle 25 is reported only in confirmation, through the forward fold and the cycle_25 fold."
-    ]
+    ],
+    "source_min_drop": 0.01,
+    "source_min_cycle_folds": 2
   }
 }
