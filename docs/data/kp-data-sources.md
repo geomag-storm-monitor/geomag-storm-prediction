@@ -61,3 +61,5 @@ Polecenie weryfikuje sumy SHA-256 z [manifestu źródeł](../../ml/training/kp_m
 - `provenance.json` zawiera wersję schematu i Spark, zakres UTC, wersje źródeł, sumy SHA-256, warunki użycia, czas zapisu w lokalnej pamięci podręcznej oraz statystyki braków i duplikatów. Zakres wejściowy kończy się 12 maja o 21:00 UTC, kiedy zaczyna się ostatni prognozowany blok.
 
 Podział wieloletniej historii i analiza części treningowej są opisane w [dokumentacji danych do oceny](kp-evaluation-data.md).
+
+Porównanie z NASA OMNI i ACE pokazało, że plazma DSCOVR od 2022 r. bywa błędna przy normalnych flagach jakości. Dotyczy to także wycinka z maja 2024: od 11 maja ok. 14:00 UTC prędkość DSCOVR jest zaniżona. Przegląd źródeł i proponowana pula cech są opisane w [przeglądzie źródeł](kp-source-survey.md).
