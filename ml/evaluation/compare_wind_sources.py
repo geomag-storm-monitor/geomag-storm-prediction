@@ -41,6 +41,8 @@ OMNI_IMF_SPACECRAFT, OMNI_PLASMA_SPACECRAFT = 4, 5
 OMNI_TIMESHIFT, OMNI_TIMESHIFT_FILL = 9, 999999
 OMNI_SYMH, OMNI_SYMH_FILL = 41, 99999
 OMNI_SPACECRAFT = {50: "IMP 8", 51: "Wind", 52: "Wind", 60: "Geotail", 71: "ACE"}
+# OMNI uses two codes for Wind (51 and 52); both count as one spacecraft.
+WIND_CODES, WIND_CODE = (51, 52), 51
 # Disagreement rules for hourly pairs; an episode needs this many bad hours.
 SPEED_DIFF_KM_S, SPEED_DIFF_FRACTION = 100.0, 0.15
 DENSITY_RATIO = 2.0
@@ -139,6 +141,20 @@ def hourly_mode(minute, codes, hours):
     return result
 
 
+def merge_wind_codes(codes):
+    """Map both OMNI Wind codes to one, so hourly modes and counts treat Wind as one spacecraft."""
+    codes = np.asarray(codes)
+    return np.where(np.isin(codes, WIND_CODES), WIND_CODE, codes)
+
+
+def spacecraft_hours(codes):
+    """Hours per spacecraft name; codes that share a name are added, not overwritten."""
+    hours = Counter()
+    for code, count in Counter(np.asarray(codes).tolist()).items():
+        hours[OMNI_SPACECRAFT.get(code, "none" if code == 0 else str(code))] += count
+    return dict(sorted(hours.items()))
+
+
 def hourly_minimum(minute, values, hours):
     ok = np.isfinite(minute) & np.isfinite(values)
     hour = np.floor(minute[ok] / 60).astype(np.int64)
@@ -176,6 +192,11 @@ def speed_disagrees(reference, other):
 def density_disagrees(reference, other):
     with np.errstate(invalid="ignore", divide="ignore"):
         return np.abs(np.log(other / reference)) > np.log(DENSITY_RATIO)
+
+
+def bad_percent(bad_hours, paired_hours):
+    """Share of disagreeing hours; None when there is no paired hour to judge."""
+    return round(100 * bad_hours / paired_hours, 1) if paired_hours else None
 
 
 def episodes(bad, max_gap=EPISODE_MAX_GAP_HOURS, min_hours=EPISODE_MIN_HOURS):
@@ -238,6 +259,25 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def json_safe(value):
+    """Replace NaN and infinity, which JSON cannot represent, with null, recursively."""
+    if isinstance(value, dict):
+        return {key: json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(item) for item in value]
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, np.integer):
+        return int(value)
+    return value
+
+
+def write_report(path, report):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(json_safe(report), indent=2, allow_nan=False), encoding="utf-8")
+
+
 def hour_label(start, hour):
     return datetime.fromtimestamp(start.timestamp() + hour * 3600, UTC).strftime("%Y-%m-%dT%H:%MZ")
 
@@ -259,7 +299,7 @@ def compare(dscovr_dir, omni_dir, ace_dir, start, end):
     measured = omni["measured_minute"]
     omni_hourly = {name: hourly_means_from_samples(measured, omni["values"][name], hours, MIN_OMNI_RECORDS)
                    for name in FIELDS}
-    spacecraft = hourly_mode(measured, omni["spacecraft"], hours)
+    spacecraft = hourly_mode(measured, merge_wind_codes(omni["spacecraft"]), hours)
     symh = hourly_minimum(omni["tag_minute"], omni["symh_nt"], hours)
     minute_year = np.array([datetime.fromtimestamp(start.timestamp() + 60 * m, UTC).year
                             for m in range(0, minutes_since(end, start), 1440)]).repeat(1440)
@@ -292,10 +332,7 @@ def compare(dscovr_dir, omni_dir, ace_dir, start, end):
         in_year = minute_year[:len(minutes["bt_nt"])] == year
         report["dscovr_coverage_percent"][year] = {
             name: round(100 * float(np.isfinite(series[in_year]).mean()), 1) for name, series in minutes.items()}
-        codes = Counter(spacecraft[hour_year == year].tolist())
-        report["omni_spacecraft_hours"][year] = {
-            OMNI_SPACECRAFT.get(code, "none" if code == 0 else str(code)): count
-            for code, count in sorted(codes.items())}
+        report["omni_spacecraft_hours"][year] = spacecraft_hours(spacecraft[hour_year == year])
         for name in FIELDS:
             mask = hour_year == year
             report["comparison"][name][year] = pair_statistics(
@@ -312,10 +349,11 @@ def compare(dscovr_dir, omni_dir, ace_dir, start, end):
         for year in years:
             in_year = hour_year == year
             year_episodes = [(a, b) for a, b in found if hour_year[a] == year]
+            paired_hours, bad_hours = int((paired & in_year).sum()), int((bad & in_year).sum())
             per_year[year] = {
-                "paired_hours": int((paired & in_year).sum()),
-                "bad_hours": int((bad & in_year).sum()),
-                "bad_percent": round(100 * float((bad & in_year).sum()) / max(1, int((paired & in_year).sum())), 1),
+                "paired_hours": paired_hours,
+                "bad_hours": bad_hours,
+                "bad_percent": bad_percent(bad_hours, paired_hours),
                 "episodes": len(year_episodes),
                 "storm_episodes": sum(1 for a, b in year_episodes if np.nanmin(symh[a:b + 1]) <= STORM_SYMH_NT),
             }
@@ -359,7 +397,8 @@ def summary(report):
         lines.append(f"  {name:14} {cells}")
     for name, result in report["disagreement"].items():
         lines.append(f"Bad {name} hours per year: " + " ".join(
-            f"{year}:{stats['bad_percent']}%" for year, stats in result["per_year"].items()))
+            f"{year}:" + ("n/a" if stats["bad_percent"] is None else f"{stats['bad_percent']}%")
+            for year, stats in result["per_year"].items()))
     for check in report["ace_checks"]:
         for name in ("speed_km_s", "density_cm3"):
             d, o = check[name]["dscovr_vs_ace"], check[name]["omni_vs_ace"]
@@ -381,8 +420,7 @@ def main():
     start = datetime.fromisoformat(args.start).replace(tzinfo=UTC)
     end = datetime.fromisoformat(args.end).replace(tzinfo=UTC)
     report = compare(args.dscovr_dir, args.omni_dir, args.ace_dir, start, end)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    write_report(args.output, report)
     print(summary(report))
     print(f"Report: {args.output}")
 

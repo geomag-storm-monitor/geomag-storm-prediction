@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from datetime import UTC, datetime
@@ -91,6 +92,43 @@ class DisagreementTest(unittest.TestCase):
         self.assertAlmostEqual(stats["correlation"], 1.0)
         self.assertEqual(stats["median_ratio"], 2.0)
         self.assertNotIn("median_ratio", sources.pair_statistics(reference, other, ratio=False))
+
+
+class ReviewRegressionTest(unittest.TestCase):
+    def test_zero_paired_hours_give_no_percentage(self):
+        self.assertIsNone(sources.bad_percent(0, 0))
+        self.assertEqual(sources.bad_percent(0, 10), 0.0)
+        self.assertEqual(sources.bad_percent(1, 3), 33.3)
+
+    def test_summary_shows_missing_percentage_as_not_available(self):
+        report = {"comparison": {}, "ace_checks": [],
+                  "disagreement": {"speed_km_s": {"per_year": {2024: {"bad_percent": None}, 2025: {"bad_percent": 1.5}}}}}
+        self.assertIn("2024:n/a 2025:1.5%", sources.summary(report))
+
+    def test_report_json_has_null_instead_of_nan_and_infinity(self):
+        report = {"a": float("nan"), "b": [np.float64(np.inf), -np.inf, 1.5], "c": {"d": np.int64(3), "e": None}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "out" / "report.json"
+            sources.write_report(path, report)
+            text = path.read_text(encoding="utf-8")
+        self.assertNotIn("NaN", text)
+        self.assertNotIn("Infinity", text)
+        self.assertEqual(json.loads(text), {"a": None, "b": [None, None, 1.5], "c": {"d": 3, "e": None}})
+
+    def test_constant_pairs_give_null_correlation_in_json(self):
+        stats = sources.pair_statistics(np.array([1.0, 1.0, 1.0]), np.array([2.0, 3.0, 4.0]), ratio=False)
+        self.assertIsNone(sources.json_safe(stats)["correlation"])
+
+    def test_both_wind_codes_are_counted_together(self):
+        self.assertEqual(sources.spacecraft_hours(np.array([51, 52, 52, 71, 0])), {"ACE": 1, "Wind": 3, "none": 1})
+
+    def test_split_wind_codes_win_the_hourly_mode(self):
+        # 4 Wind minutes reported as 51 and 52 against 3 ACE minutes in one hour.
+        minute = np.arange(7, dtype=float)
+        codes = np.array([51, 51, 52, 52, 71, 71, 71])
+        np.testing.assert_array_equal(sources.merge_wind_codes(codes), [51, 51, 51, 51, 71, 71, 71])
+        self.assertEqual(sources.hourly_mode(minute, codes, 1)[0], 71)
+        self.assertEqual(sources.hourly_mode(minute, sources.merge_wind_codes(codes), 1)[0], 51)
 
 
 class AceTest(unittest.TestCase):
