@@ -3,3 +3,10 @@
 Document data provenance, formats, units, licenses, and acquisition methods here. `samples/` is intended only for small samples that may be stored in the repository.
 
 Store raw datasets, Parquet archives, checkpoints, and generated models outside the repository or in ignored directories. See the [Kp data plan](../docs/data/kp-data-sources.md) for sources, labels, and the first training table.
+
+Ignored local inputs for the Kp feature analysis (#45). Each raw directory records checksums (`SHA256SUMS`, for 1-min OMNI `SHA256SUMS_1min`) and the download time:
+
+- `raw/omni/omni_minYYYY.asc`: NASA OMNI HRO 1-min, 1998-2026, from `https://spdf.gsfc.nasa.gov/pub/data/omni/high_res_omni/monthly_1min/` yearly files. Time tags are bow-shock arrival times.
+- `raw/kp-gfz/Kp_defYYYY.wdc`: GFZ definitive Kp, 1998-2026, CC BY 4.0 (Matzka et al., 2021, doi:10.5880/Kp.0001).
+- `raw/omni2/omni2_YYYY.dat` and `omni2.text`: NASA OMNI2 hourly, 1998-2026, used for Dst and F10.7.
+- `processed/omni-1min/`: minute values at L1 measurement time built by `python -m ml.training.omni_sources`; `provenance.json` records input checksums, the time rule, units and coverage.
