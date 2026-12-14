@@ -54,7 +54,7 @@ Current and past forecasts. [Example](examples/api/forecasts.json)
 - Take `threshold` and `above_threshold` from the record; do not define another threshold. `above_threshold` is a model output, not an alert or an observed storm.
 - `status` `insufficient_data` means there is no forecast for that block. It is not a low probability.
 - Show a measured value as missing when `quality` is neither `0` nor `null`, matching the model inputs.
-- Input coverage is the valid minute count in `features`, for example `bz_minutes`, out of 180.
+- Interpret coverage using the record's `feature_version` and the counts in `features`. With `kp-features-v3` and `kp-features-v4`, `newell_minutes` counts minutes with Bz, By and speed together. `pressure_minutes` counts minutes with density and speed together. The v3 and v4 models require at least 60 of 180 input minutes in each group. Historical `kp-features-v2` records provide `bz_minutes` without these joint counts.
 - Mark simulated records, `is_simulated: true`, in the interface.
 - Refresh by requesting again every 60 seconds. A failed request means the shown data may be out of date. There is no WebSocket yet.
 - In development, the API listens on `http://localhost:8000` and the dashboard development server forwards `/api` to it.
