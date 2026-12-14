@@ -50,7 +50,7 @@ Deleting the manifest removes the pinned input versions; a new download may sele
 
 ## kp-g1-v3
 
-The streaming service uses `kp-g1-v3` (#44), built from NASA OMNI 1-min and GFZ Kp of 1998-2025 by a separate job. It needs the raw files listed in [data/README.md](../../data/README.md):
+`kp-g1-v3` (#44) was the streaming model before `kp-g1-v4`. It is built from NASA OMNI 1-min and GFZ Kp of 1998-2025 by a separate job. It needs the raw files listed in [data/README.md](../../data/README.md):
 
 ```powershell
 docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v3
@@ -64,6 +64,24 @@ docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v3
 | Training | `models/kp-g1-v3/` |
 
 Steps whose output exists are skipped, so delete an output and those after it to repeat a step. The table step refuses a cache built with another shift method. Results and the one-time 2026 test: [kp-classifier-v3.md](../../docs/data/kp-classifier-v3.md).
+
+## kp-g1-v4
+
+The streaming service uses `kp-g1-v4` (#48, plan `ml/training/kp_model_plan_v4.json`): `kp-g1-v3` with the 0.95 percentile instead of the maxima of speed, Ey and pressure, and a threshold that meets the acceptance criteria in every validation fold. It needs the same raw files as `kp-v3`; its step 4 also reads the `kp-v3` table and validation report:
+
+```powershell
+docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v4
+```
+
+| Step | Output |
+|---|---|
+| OMNI cache (trailing shift median) | `data/processed/omni-1min/` |
+| Table | `data/processed/kp-table-v4/` |
+| Candidate comparison | `data/processed/kp-model-v4-validation/report.json` |
+| Comparison with `kp-g1-v3` on folds A, B and C | `data/processed/kp-model-v4-validation/comparison_v3.json` |
+| Training | `models/kp-g1-v4/` |
+
+No step reads 2026. Results: [kp-classifier-v4.md](../../docs/data/kp-classifier-v4.md).
 
 ## Differences from the documented results
 

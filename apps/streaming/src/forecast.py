@@ -3,7 +3,9 @@
 The forecast for the block [t, t+3h) uses measurements from [t-3h, t) that were received
 no later than t. The features come from the same functions as the training data. Two models
 are supported, told apart by the feature_version of their selection.json: kp-g1-v1
-(kp-features-v2) and kp-g1-v3 (kp-features-v3, the default since #44).
+(kp-features-v2), kp-g1-v3 (kp-features-v3) and kp-g1-v4 (kp-features-v4, the default since
+#48). v3 and v4 differ only in the plasma peaks (maximum or 0.95 percentile); their coverage
+rule, inputs and messages are handled the same way.
 """
 
 import json
@@ -18,8 +20,11 @@ from pyspark.sql.types import (
 )
 
 from packages.contracts.src import messages
-from packages.contracts.src.kp import BLOCK, FEATURE_VERSION_V3, MODEL_FEATURE_VERSION
-from packages.features.src.kp import features_v3, summarize_bz, summarize_minutes
+from packages.contracts.src.kp import BLOCK, FEATURE_VERSION_V3, FEATURE_VERSION_V4, MODEL_FEATURE_VERSION
+from packages.features.src.kp import features_v3, features_v4, summarize_bz, summarize_minutes
+
+# Coupling feature versions (#44, #48) and the function that computes each.
+COUPLING_FEATURES = {FEATURE_VERSION_V3: features_v3, FEATURE_VERSION_V4: features_v4}
 
 # Every value of a measurement message: Bz and By (mag), speed and density (plasma).
 VALUE_COLUMNS = tuple(field for fields in messages.VALUE_FIELDS.values() for field in fields)
@@ -53,10 +58,11 @@ def measurement_frame(spark, batch):
 def load_model(directory):
     """Return the frozen pipeline and its selection record."""
     selection = json.loads((directory / "selection.json").read_text(encoding="utf-8"))
-    if selection["feature_version"] not in (MODEL_FEATURE_VERSION, FEATURE_VERSION_V3):
+    if selection["feature_version"] not in (MODEL_FEATURE_VERSION, *COUPLING_FEATURES):
         raise ValueError(f"The model expects features {selection['feature_version']}")
-    if selection["feature_version"] == FEATURE_VERSION_V3:
-        unknown = set(coverage_minimums(selection)) - set(messages.FEATURE_COUNTS_V3)
+    if selection["feature_version"] in COUPLING_FEATURES:
+        counts, _ = messages.FORECAST_FEATURES[selection["feature_version"]]
+        unknown = set(coverage_minimums(selection)) - set(counts)
         if unknown:
             raise ValueError(f"The coverage rule names unknown counts: {sorted(unknown)}")
     return PipelineModel.load((directory.resolve() / "pipeline").as_uri()), selection
@@ -82,18 +88,18 @@ def input_measurements(measurements, forecast_time, run_id=None):
 
 def compute_features(inputs, forecast_time, feature_version=MODEL_FEATURE_VERSION):
     """Return the features of one block as training had them."""
-    if feature_version == FEATURE_VERSION_V3:
-        return compute_features_v3(inputs, forecast_time)
+    if feature_version in COUPLING_FEATURES:
+        return compute_features_v3(inputs, forecast_time, feature_version)
     return compute_features_v2(inputs)
 
 
-def compute_features_v3(inputs, forecast_time):
-    """kp-features-v3 of the block starting at forecast_time. Without data the counts are 0,
-    the measurement features None and the calendar features those of forecast_time, as in the
-    kp-training-v3 table."""
-    rows = features_v3(inputs).drop("forecast_time_utc").collect()  # at most one block
+def compute_features_v3(inputs, forecast_time, feature_version=FEATURE_VERSION_V3):
+    """kp-features-v3 or kp-features-v4 of the block starting at forecast_time. Without data the
+    counts are 0, the measurement features None and the calendar features those of
+    forecast_time, as in the kp-training-v3 and kp-training-v4 tables."""
+    rows = COUPLING_FEATURES[feature_version](inputs).drop("forecast_time_utc").collect()  # at most one block
     found = rows[0].asDict() if rows else {}
-    counts, values = messages.FORECAST_FEATURES[FEATURE_VERSION_V3]
+    counts, values = messages.FORECAST_FEATURES[feature_version]
     features = {name: found.get(name) for name in values}
     features.update({name: int(found.get(name) or 0) for name in counts})
     if not rows:  # Spark gives no row for a window without measurements
@@ -103,14 +109,14 @@ def compute_features_v3(inputs, forecast_time):
 
 
 def coverage_minimums(selection):
-    """{count: minimum minutes} of a kp-features-v3 model's coverage rule."""
+    """{count: minimum minutes} of a kp-features-v3 or v4 model's coverage rule."""
     return {key.removeprefix("minimum_"): value for key, value in selection["coverage_rule"].items()
             if key.startswith("minimum_")}
 
 
 def covered(features, selection):
     """Whether the block meets the model's coverage rule."""
-    if selection["feature_version"] == FEATURE_VERSION_V3:
+    if selection["feature_version"] in COUPLING_FEATURES:
         return all(features[name] >= minimum for name, minimum in coverage_minimums(selection).items())
     policy = selection["validation_policy_metrics"]
     return (features["bz_minutes"] >= policy["minimum_bz_minutes"]
@@ -133,7 +139,7 @@ def compute_features_v2(inputs):
 def predict(spark, model, features, ordered_features, feature_version=MODEL_FEATURE_VERSION):
     """Return the model's probability of G1+ for one set of features.
 
-    kp-g1-v1 was trained with whole-number counts, kp-g1-v3 with every input as a double.
+    kp-g1-v1 was trained with whole-number counts, kp-g1-v3 and kp-g1-v4 with every input as a double.
     """
     def kind(name):
         if feature_version == MODEL_FEATURE_VERSION and name in messages.FEATURE_COUNTS:
@@ -150,7 +156,7 @@ def predict(spark, model, features, ordered_features, feature_version=MODEL_FEAT
 
 
 def message_features(features, feature_version):
-    if feature_version == FEATURE_VERSION_V3:
+    if feature_version in COUPLING_FEATURES:
         return dict(features)
     # The message needs a whole number here; the model gets None, as in training.
     return {**features, "bz_negative_minutes": features["bz_negative_minutes"] or 0}
