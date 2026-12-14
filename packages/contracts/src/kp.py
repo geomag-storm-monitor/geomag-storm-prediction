@@ -20,6 +20,25 @@ MEASUREMENT_SCHEMA = StructType([
     StructField("received_at_utc", TimestampType()), # kiedy system odebrał pomiar
     *[StructField(name, DoubleType()) for name in MINUTE_VALUES],
 ])
+
+# kp-features-v3 (#44): the 8 features chosen in #45 (docs/data/kp-feature-importance.md),
+# for a forecast time t from the input window [t - 3 h, t) at L1 measurement time.
+#   newell_mean, newell_last60_mean: Newell coupling v^(4/3) BT^(2/3) sin^(8/3)(theta/2),
+#     BT = sqrt(By^2 + Bz^2), theta = atan2(By_GSM, Bz_GSM), v in km/s, B in nT; mean over
+#     the window and over its last 60 minutes [t - 60 min, t)
+#   pressure_max_npa: largest 1.6726e-6 * n * v^2, nPa
+#   speed_max_km_s: largest proton speed, km/s
+#   ey_max_mv_m, ey_mean_mv_m: v * max(0, -Bz) * 1e-3, mV/m
+#   doy_cos, ut_cos: cos(2 pi * day of year of t / 365.25), cos(2 pi * UTC hour of t / 24)
+# A coupling value exists only for minutes that have all its inputs. Counts are minutes
+# with a valid Bz and with a valid speed; without such minutes the values are null.
+FEATURE_VERSION_V3 = "kp-features-v3"
+COUPLING_MINUTE_VALUES = ("bz_gsm_nt", "by_gsm_nt", "speed_km_s", "density_cm3")
+FEATURES_V3 = (
+    "newell_mean", "newell_last60_mean", "pressure_max_npa", "doy_cos",
+    "speed_max_km_s", "ey_max_mv_m", "ut_cos", "ey_mean_mv_m",
+)
+COUNTS_V3 = ("bz_minutes", "plasma_minutes")
 LABEL_SCHEMA = "forecast_time_utc TIMESTAMP, kp_thirds INT"
 TRAINING_COLUMNS = (
     "forecast_time_utc", "input_start_utc", "target_end_utc",

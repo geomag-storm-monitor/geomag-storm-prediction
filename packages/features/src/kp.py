@@ -2,7 +2,11 @@
 
 from pyspark.sql import functions as F
 
-from packages.contracts.src.kp import BLOCK_HOURS, MINUTE_VALUES
+import math
+
+from packages.contracts.src.kp import (
+    BLOCK_HOURS, COUNTS_V3, COUPLING_MINUTE_VALUES, FEATURES_V3, MINUTE_VALUES,
+)
 
 
 def unique_minutes(measurements, fields):
@@ -52,3 +56,63 @@ def summarize_bz(measurements):
         F.count(recent).alias("bz_recent_60_minutes"),
         F.count(bz).alias("bz_verified_minutes"),
     ).select(F.col("block.end").alias("forecast_time_utc"), "*").drop("block")
+
+
+def coupling_minutes(measurements):
+    """One row per minute with Bz, By, speed and density and the minute coupling values.
+
+    Magnetic field and plasma messages of the same minute are joined here. A field whose
+    sources disagree in a minute is null in that minute (unique_minutes). A value that needs
+    a missing input is null; Spark avoids nulls in avg, max and count.
+    """
+    minutes = unique_minutes(measurements, COUPLING_MINUTE_VALUES)
+    bz, by, v, n = (F.col(name) for name in COUPLING_MINUTE_VALUES)
+    half = F.abs(F.sin(F.atan2(by, bz) / 2))
+    # Bs = max(0, -Bz) written with when: greatest() would turn a missing Bz into 0.
+    bs = F.when(bz >= 0, F.lit(0.0)).otherwise(-bz)
+    return minutes.select(
+        "minute", bz, by, v, n,
+        (v * bs * 1e-3).alias("ey"),
+        (F.pow(v, 4 / 3) * F.pow(F.hypot(by, bz), 2 / 3) * F.pow(half, 8 / 3)).alias("newell"),
+        (F.lit(1.6726e-6) * n * F.pow(v, 2)).alias("pressure"),
+    )
+
+
+def summarize_coupling(measurements):
+    """Measurement features of kp-features-v3 for every 3-hour UTC window with data.
+
+    The row of the window [t - 3 h, t) has forecast_time_utc = t. A window without any
+    measurement has no row; the caller decides what a missing block means.
+    """
+    minutes = coupling_minutes(measurements).withColumn(
+        "block", F.window("minute", f"{BLOCK_HOURS} hours")
+    )
+    recent = F.col("minute") >= F.col("block.end") - F.expr("INTERVAL 60 MINUTES")
+    return minutes.groupBy("block").agg(
+        F.avg("newell").alias("newell_mean"),
+        F.avg(F.when(recent, F.col("newell"))).alias("newell_last60_mean"),
+        F.max("pressure").alias("pressure_max_npa"),
+        F.max("speed_km_s").alias("speed_max_km_s"),
+        F.max("ey").alias("ey_max_mv_m"),
+        F.avg("ey").alias("ey_mean_mv_m"),
+        F.count("bz_gsm_nt").alias("bz_minutes"),
+        F.count("speed_km_s").alias("plasma_minutes"),
+    ).select(F.col("block.end").alias("forecast_time_utc"), "*").drop("block")
+
+
+def add_calendar(frame, column="forecast_time_utc"):
+    """Add doy_cos and ut_cos of the forecast time. Needs a Spark session in UTC."""
+    zone = frame.sparkSession.conf.get("spark.sql.session.timeZone")
+    if zone != "UTC":
+        raise ValueError(f"calendar features need spark.sql.session.timeZone UTC, not {zone}")
+    time = F.col(column)
+    return (frame
+            .withColumn("doy_cos", F.cos(2 * math.pi * F.dayofyear(time) / 365.25))
+            .withColumn("ut_cos", F.cos(2 * math.pi * F.hour(time) / 24)))
+
+
+def features_v3(measurements):
+    """kp-features-v3 of every window with data: forecast_time_utc, the 8 features, counts."""
+    return add_calendar(summarize_coupling(measurements)).select(
+        "forecast_time_utc", *FEATURES_V3, *COUNTS_V3
+    )
