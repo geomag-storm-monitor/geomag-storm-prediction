@@ -10,7 +10,7 @@ Analiza z issue #45 wybiera od zera cechy nowego modelu (#44) z całej puli kand
 | Kp ostateczny | GFZ, [doi:10.5880/Kp.0001](https://doi.org/10.5880/Kp.0001), CC BY 4.0 | 1998–2025 | etykieta, Kp poprzednich bloków |
 | Dst, F10.7 | NASA OMNI2 godzinowe (Dst z WDC Kyoto) | 1998–2025 | cechy stanu magnetosfery i tła |
 
-- **Czas pomiaru przy L1:** znaczniki OMNI to czasy dotarcia do fali uderzeniowej. Czytnik `ml/training/omni_sources.py` cofa każdy rekord o medianę przesunięcia z 61 minut, bo surowe przesunięcie zmienia się skokowo z minuty na minutę. Godzinowe średnie z wyniku zgadzają się z OMNI 5 min za 2024 rok (korelacja 0,998 dla Bz i 0,9998 dla prędkości).
+- **Czas pomiaru przy L1:** znaczniki OMNI to czasy dotarcia do fali uderzeniowej. Czytnik `ml/training/omni_sources.py` cofa każdy rekord o medianę przesunięcia z 61 minut, bo surowe przesunięcie zmienia się skokowo z minuty na minutę. Analiza #45 użyła mediany wyśrodkowanej (30 rekordów przed i 30 po). Po review domyślna jest mediana wsteczna, która nie używa późniejszych rekordów (zob. [Sprawdzenia po review](#sprawdzenia-po-review-2026-12-14)). Godzinowe średnie z wyniku zgadzają się z OMNI 5 min za 2024 rok (korelacja 0,998 dla Bz i 0,9998 dla prędkości).
 - **Udziały zamiast liczb minut:** ok. 6% minut dostaje po przesunięciu dwa rekordy, a sąsiednia minuta zostaje pusta. Liczniki minut zapisujemy więc jako udział minut z danymi.
 - **Brak przecieku przyszłości:**
   - Dst tylko z godzin zakończonych co najmniej godzinę przed t,
@@ -18,7 +18,7 @@ Analiza z issue #45 wybiera od zera cechy nowego modelu (#44) z całej puli kand
   - Kp tylko z bloków zakończonych najpóźniej o t.
 - **Tabela bloków** (`ml/evaluation/kp_feature_pool.py`): 81 815 bloków po 3 h od 1.01.1998 03:00 do 31.12.2025 21:00, w tym 3325 G1+ (4,1%), i 61 cech.
 - **Filtr pokrycia:** do analizy trafia 78 909 bloków z co najmniej 60 minutami Bz i plazmy, w tym 3245 G1+. Odpadło 2906 bloków i 80 zdarzeń.
-- **Okres testowy:** styczeń–październik 2026 to test nowego modelu w #44. Skrypty odmawiają odczytu tych danych.
+- **Okres testowy:** styczeń–październik 2026 to test nowego modelu w #44. Tabele i analizy odmawiają bloków z 2026 roku, a etykiet Kp z 2026 nie czytano. Cache minut użyty w analizie zawierał jednak także pomiary z 2026 roku (nie trafiły do żadnej tabeli). Od review cache treningowy obejmuje tylko lata 1998–2025, a rok 2026 można przetworzyć wyłącznie flagą `--test-period`, do osobnego katalogu.
 
 ## Plan
 
@@ -200,6 +200,33 @@ Liczbę 8 cech wybrano po obejrzeniu wyników na cyklu 25, więc ten wynik jest 
 - okno strumienia zostaje [t − 3 h, t),
 - nie są potrzebne źródła Kp, Dst ani F10.7 na żywo.
 
+## Sprawdzenia po review (2026-12-14)
+
+Review PR #46 wskazało trzy sprawy. Sprawdzenia wykonuje `ml/evaluation/kp_review_checks.py` na latach 1998–2025, z tym samym zestawem 8 cech, foldami, modelami i regułą progu co wariant bez indeksów. To sprawdzenia dodane po analizie, poza jej planem.
+
+**Metoda przesunięcia czasu.** Mediana wyśrodkowana używa 30 późniejszych rekordów, więc minuta, w której ląduje pomiar, może zależeć od danych po nim. Porównano trzy metody (PR-AUC, boosting / regresja logistyczna):
+
+| Metoda | Minuty z Bz | Bloki w regule (G1+) | Cykl 25 | Cykl 23 | Cykl 24 |
+|---|---|---|---|---|---|
+| wyśrodkowana (analiza #45) | 86,6% | 78 909 (3245) | 0,726 / 0,703 | 0,707 / 0,678 | 0,707 / 0,674 |
+| wsteczna (bez późniejszych rekordów) | 86,2% | 78 803 (3244) | 0,728 / 0,706 | 0,705 / 0,680 | 0,712 / 0,676 |
+| przesunięcie rekordu, bez wygładzania | 65,4% | 77 985 (3222) | 0,729 / 0,704 | 0,699 / 0,675 | 0,712 / 0,675 |
+
+- Mediana wyśrodkowana nie daje lepszych wyników niż wsteczna. Różnice (do 0,005) mieszczą się w szumie, więc korzyść z późniejszych rekordów nie jest widoczna.
+- Na poziomie minut metody się różnią: ok. 15% minut zmienia obecność Bz, a wartości przesuwają się zwykle o minutę. W oknach 3-godzinnych te różnice się uśredniają.
+- Bez wygładzania rekordy nakładają się na te same minuty, więc Bz ma tylko 65% minut, a regułę pokrycia nie spełnia 103 zamiast 80 bloków G1+.
+- Prognoza na żywo nie używa OMNI: dane RTSW mają czas pomiaru przy L1.
+
+**Decyzja (2026-12-14):** domyślna jest mediana wsteczna. Wybór 8 cech zostaje, bo wyniki zestawu są z nią takie same.
+
+**Pokrycie wspólnych pomiarów.** Reguła pokrycia z planu liczy osobno minuty Bz i prędkości, a Newell potrzebuje Bz, By i prędkości w tej samej minucie, Ey Bz i prędkości, a ciśnienie gęstości i prędkości.
+
+- W OMNI By występuje zawsze razem z Bz, a gęstość razem z prędkością.
+- Spośród 78 909 bloków spełniających regułę 43 bloki mają mniej niż 60 wspólnych minut Bz i prędkości (Newell, Ey). Żaden nie ma ich zero. Ciśnienie nie ma takich bloków.
+- Reguła wspólna (co najmniej 60 minut z Bz, By i prędkością oraz 60 minut z gęstością i prędkością) usuwa te 43 bloki, w tym 1 G1+. Wyniki się nie zmieniają (cykl 25, boosting 0,728).
+
+**Decyzja (2026-12-14):** model `kp-g1-v3` (#44) liczy prognozę tylko dla bloków spełniających regułę wspólną. Pozostałe bloki dostają status `insufficient_data`. Na żywo chroni to przed blokiem, w którym brakuje By albo gęstości, a model dostałby medianę z treningu zamiast danych.
+
 ## Zastrzeżenia
 
 - Gęstość, a więc i ciśnienie, różni się między instrumentami: Wind daje ok. 1,5 raza więcej niż ACE w danych czasu rzeczywistego. Trzeba to sprawdzić na danych na żywo z SOLAR1.
@@ -215,13 +242,18 @@ Dane źródłowe i ich sumy kontrolne opisuje [data/README.md](../../data/README
 ```powershell
 python -m pip install -r ml/training/requirements-kp.txt
 python -m pip install -r ml/notebooks/requirements-kp-eda.txt
-python -m ml.training.omni_sources
-python -m ml.evaluation.kp_feature_pool
+python -m ml.training.omni_sources --shift-method centered --output data/processed/omni-1min-centered
+python -m ml.evaluation.kp_feature_pool --omni-cache data/processed/omni-1min-centered
 python -m ml.evaluation.kp_feature_importance
 python -m ml.evaluation.kp_feature_importance --plan ml/evaluation/kp_feature_importance_plan_no_indices.json --output data/processed/kp-feature-importance-no-indices/report.json
 python -m ml.evaluation.kp_feature_count_curve
 python -m ml.evaluation.kp_feature_completion_checks
 jupyter notebook ml/notebooks/kp_feature_importance.ipynb
+python -m ml.training.omni_sources --shift-method trailing --output data/processed/omni-1min-trailing
+python -m ml.training.omni_sources --shift-method record --output data/processed/omni-1min-record
+python -m ml.evaluation.kp_review_checks
 ```
+
+Wyniki analizy powstały z mediany wyśrodkowanej, stąd jawna metoda w pierwszym poleceniu. Domyślne `python -m ml.training.omni_sources` buduje cache z medianą wsteczną (lata 1998–2025) do `data/processed/omni-1min`. Trzy cache dla sprawdzeń po review budują się po ok. 3 min, a `kp_review_checks` trwa ok. 4 min.
 
 Etapy trwają kolejno ok. 3 min, 20 s, 11 min, 10 min, 13 min i 6 min. Raporty zapisują sumy SHA-256 planu i tabeli oraz wersje bibliotek. Ponowne uruchomienie wyboru wariantu dało identyczne grupy duplikatów, te same cechy i te same wyniki kroków (różnica 0,0), więc wybór jest odtwarzalny z pliku planu. Wyniki w tym dokumencie pochodzą z raportów z 2026-12-13: v1 (plan `6bd58879…`), wariant bez indeksów (plan `5e4a2e45…`) i krzywa liczby cech (`feature_count_curve.json` obok raportu wariantu).

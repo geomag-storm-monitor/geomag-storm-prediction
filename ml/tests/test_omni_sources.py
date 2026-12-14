@@ -115,6 +115,29 @@ class CacheTest(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 omni.build_cache(Path(directory), Path(directory) / "cache", 2024, 2024)
 
+    def test_trailing_and_record_shifts_use_no_later_record(self):
+        shift = np.array([600.0, 600.0, 600.0, 1200.0, 1200.0, 1200.0])
+        # A later jump changes the centred median of earlier records, never the trailing one.
+        centred = omni.smoothed_shift(shift, window=3, method="centered")
+        trailing = omni.smoothed_shift(shift, window=3, method="trailing")
+        self.assertEqual(centred[2], 600.0)
+        np.testing.assert_array_equal(trailing, [600.0, 600.0, 600.0, 600.0, 1200.0, 1200.0])
+        for k in range(len(shift)):
+            changed = shift.copy()
+            changed[k + 1:] = 99.0  # any later record
+            self.assertEqual(omni.smoothed_shift(changed, window=3, method="trailing")[k], trailing[k])
+        np.testing.assert_array_equal(omni.smoothed_shift(shift, method="record"), shift)
+        with self.assertRaises(ValueError):
+            omni.smoothed_shift(shift, method="ahead")
+
+    def test_the_test_period_needs_an_explicit_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                omni.build_cache(Path(directory), Path(directory) / "cache", 2025, 2026)
+            # With the request it goes on, here to the missing-file check.
+            with self.assertRaises(FileNotFoundError):
+                omni.build_cache(Path(directory), Path(directory) / "cache", 2025, 2026, test_period=True)
+
 
 if __name__ == "__main__":
     unittest.main()

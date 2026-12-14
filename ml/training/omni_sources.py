@@ -5,9 +5,21 @@ arrival time there and word 10 holds the shift in seconds. The live feed and the
 the measurement time near L1, so this reader moves values back to it. The per-record shift
 follows the phase-front normal and jumps by more than a minute between a third of neighbouring
 records (2023), which would pile records onto some minutes and leave others empty. The reader
-therefore subtracts a centred 61-minute running median of the shift. A value lands in the minute
-that contains the centre of its 1-min average after that shift; the few records that still land
-in an occupied minute are averaged (spacecraft codes keep the smaller code).
+therefore subtracts a 61-minute running median of the shift. A value lands in the minute that
+contains the centre of its 1-min average after that shift; the few records that still land in an
+occupied minute are averaged (spacecraft codes keep the smaller code).
+
+Shift methods (--shift-method), compared in #45 after review (docs/data/kp-feature-importance.md):
+  trailing  median of the record and the 60 before it; uses no later record (default since
+            2026-12-14);
+  centered  median of the 30 records before, the record and the 30 after; used by the #45
+            analysis, whose scores the trailing median matched;
+  record    the record's own shift, unsmoothed; piles records onto some minutes.
+
+The training cache covers 1998-2025. January-October 2026 is the one-time test period of #44: a
+cache that includes 2026 is built only with --test-period and into another directory. Records of
+the 2026 file that would move back into the last hour of 2025 are then missing from the training
+cache; they fall into windows of forecast times from 2026, which training never uses.
 
 The cache holds one compressed NumPy file per UTC year plus a JSON provenance file. Parsing uses
 pandas (ml/notebooks/requirements-kp-eda.txt) because plain NumPy text parsing is too slow for
@@ -47,6 +59,9 @@ COLUMNS = sorted({YEAR, DAY, HOUR, MINUTE, IMF_SPACECRAFT, PLASMA_SPACECRAFT, TI
 SPACECRAFT = {50: "IMP 8", 51: "Wind", 52: "Wind", 60: "Geotail", 71: "ACE"}
 CODE_FIELDS = ("imf_spacecraft", "plasma_spacecraft")
 SHIFT_MEDIAN_MINUTES = 61
+SHIFT_METHODS = ("centered", "trailing", "record")
+TEST_YEAR = 2026
+DEFAULT_CACHE = Path("data/processed/omni-1min")
 # Last day of definitive Wind/ACE plasma in HRO, from the OMNIWeb page on 2026-12-12. Later
 # records are quick-look values and are flagged, not dropped.
 DEFINITIVE_END_UTC = datetime(2026, 10, 29, tzinfo=UTC)
@@ -72,14 +87,22 @@ def read_table(path):
     return table
 
 
-def smoothed_shift(shift, window=SHIFT_MEDIAN_MINUTES):
-    """Centred running median of the shift over consecutive records; NaN where none is valid."""
+def smoothed_shift(shift, window=SHIFT_MEDIAN_MINUTES, method="trailing"):
+    """The shift applied to each record (records in tag order); NaN where none is valid.
+
+    centered and trailing are running medians over window records; record returns the shift
+    unchanged.
+    """
     import pandas as pd
 
-    return pd.Series(shift).rolling(window, center=True, min_periods=1).median().to_numpy()
+    if method == "record":
+        return np.asarray(shift, dtype=float)
+    if method not in SHIFT_METHODS:
+        raise ValueError(f"Unknown shift method: {method}")
+    return pd.Series(shift).rolling(window, center=method == "centered", min_periods=1).median().to_numpy()
 
 
-def measured_records(table):
+def measured_records(table, method="trailing"):
     """Return the measurement minute (minutes since 1970) and the values of each record.
 
     Records must be in tag order, one per minute, as in an OMNI yearly file. Records whose
@@ -92,7 +115,7 @@ def measured_records(table):
            + table[:, HOUR] * 60 + table[:, MINUTE])
     raw_shift = table[:, TIMESHIFT]
     has_shift = raw_shift != TIMESHIFT_FILL
-    shift = smoothed_shift(np.where(has_shift, raw_shift, np.nan))
+    shift = smoothed_shift(np.where(has_shift, raw_shift, np.nan), method=method)
     # Centre of the 1-min average (tag + 30 s), moved back by the shift, floored to a minute.
     minute = np.floor((tag * 60 + 30 - shift) / 60)
     values = {name: np.where(np.isclose(table[:, column], fill), np.nan, table[:, column])
@@ -133,8 +156,20 @@ def grid(minute, values, start, end):
     return result, merged
 
 
-def build_cache(input_dir, output_dir, first_year, last_year):
-    """Write one minute file per year and provenance.json; return the provenance record."""
+TIME_BASIS = {
+    "centered": f"measurement time near L1: tag + 30 s minus a centred {SHIFT_MEDIAN_MINUTES}-minute running median of the bow-shock shift, floored to the minute",
+    "trailing": f"measurement time near L1: tag + 30 s minus a trailing {SHIFT_MEDIAN_MINUTES}-minute running median of the bow-shock shift (the record and the {SHIFT_MEDIAN_MINUTES - 1} before it), floored to the minute",
+    "record": "measurement time near L1: tag + 30 s minus the record's own bow-shock shift, floored to the minute",
+}
+
+
+def build_cache(input_dir, output_dir, first_year, last_year, method="trailing", test_period=False):
+    """Write one minute file per year and provenance.json; return the provenance record.
+
+    Refuses the 2026 test period unless test_period is set.
+    """
+    if last_year >= TEST_YEAR and not test_period:
+        raise ValueError(f"{TEST_YEAR} is the #44 test period; build it with test_period into another directory")
     output_dir.mkdir(parents=True, exist_ok=True)
     files = {year: input_dir / f"omni_min{year}.asc" for year in range(first_year, last_year + 1)}
     missing = [str(path) for path in files.values() if not path.exists()]
@@ -143,7 +178,9 @@ def build_cache(input_dir, output_dir, first_year, last_year):
     provenance = {
         "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "source": "NASA OMNI HRO 1-min (https://spdf.gsfc.nasa.gov/pub/data/omni/high_res_omni/)",
-        "time_basis": f"measurement time near L1: tag + 30 s minus a centred {SHIFT_MEDIAN_MINUTES}-minute running median of the bow-shock shift, floored to the minute",
+        "time_basis": TIME_BASIS[method],
+        "shift_method": method,
+        "includes_test_period": last_year >= TEST_YEAR,
         "merge_rule": "values landing in the same minute are averaged; spacecraft codes keep the smallest code",
         "definitive_end_utc": DEFINITIVE_END_UTC.isoformat(),
         "units": {name: unit for name, (_, _, unit) in FIELDS.items()},
@@ -156,7 +193,7 @@ def build_cache(input_dir, output_dir, first_year, last_year):
     for year, path in files.items():
         with path.open("rb") as stream:
             provenance["files"][path.name] = hashlib.file_digest(stream, "sha256").hexdigest()
-        minute, values = measured_records(read_table(path))
+        minute, values = measured_records(read_table(path), method)
         for target in (year - 1, year, year + 1):
             start, end = year_bounds(target)
             part = np.isfinite(minute) & (minute >= start) & (minute < end)
@@ -209,11 +246,20 @@ def load_minutes(cache_dir, start, end, fields=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--input", type=Path, default=Path("data/raw/omni"))
-    parser.add_argument("--output", type=Path, default=Path("data/processed/omni-1min"))
+    parser.add_argument("--output", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--first-year", type=int, default=1998)
-    parser.add_argument("--last-year", type=int, default=2026)
+    parser.add_argument("--last-year", type=int, default=2025)
+    parser.add_argument("--shift-method", choices=SHIFT_METHODS, default="trailing")
+    parser.add_argument("--test-period", action="store_true",
+                        help=f"allow {TEST_YEAR}, the #44 test period; needs an --output other than the training cache")
     args = parser.parse_args()
-    provenance = build_cache(args.input, args.output, args.first_year, args.last_year)
+    if args.test_period and args.output.resolve() == DEFAULT_CACHE.resolve():
+        parser.error("a cache with the test period must go to another --output directory")
+    try:
+        provenance = build_cache(args.input, args.output, args.first_year, args.last_year,
+                                 args.shift_method, args.test_period)
+    except ValueError as error:
+        parser.error(str(error))
     for year, stats in provenance["years"].items():
         print(year, stats["coverage_percent"], "merged minutes (Bz):", stats["merged_minutes"].get("bz_gsm_nt", 0))
     print(f"Cache: {args.output}")
