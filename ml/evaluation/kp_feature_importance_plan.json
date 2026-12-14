@@ -1,0 +1,260 @@
+{
+  "version": "kp-feature-importance-v1",
+  "issue": 45,
+  "fixed_before_results_utc": "2026-12-13T00:00:00Z",
+  "table": "data/processed/kp-feature-pool/blocks.parquet",
+  "label": "label_g1_plus",
+  "row_filter": {
+    "min_bz_fraction": 0.3333,
+    "min_plasma_fraction": 0.3333,
+    "note": "At least 60 of 180 minutes with Bz and with plasma; excluded rows and events are reported."
+  },
+  "folds": {
+    "gap_hours": 24,
+    "cycle_folds": [
+      {
+        "name": "cycle_23",
+        "validation_start_utc": "1998-01-01T00:00:00Z",
+        "validation_end_utc": "2008-12-01T00:00:00Z"
+      },
+      {
+        "name": "cycle_24",
+        "validation_start_utc": "2008-12-01T00:00:00Z",
+        "validation_end_utc": "2019-12-01T00:00:00Z"
+      },
+      {
+        "name": "cycle_25",
+        "validation_start_utc": "2019-12-01T00:00:00Z",
+        "validation_end_utc": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "forward_fold": {
+      "name": "forward_cycle_25",
+      "train_end_utc": "2019-12-01T00:00:00Z",
+      "validation_start_utc": "2019-12-01T00:00:00Z",
+      "validation_end_utc": "2026-01-01T00:00:00Z"
+    },
+    "note": "Selection uses only 1998 to 2019-11: each of cycles 23 and 24 validates a model trained on the other, with rows within gap_hours of the boundary dropped from training. Cycle 25 (2019-12 to 2025) is not looked at during selection. Confirmation uses the forward fold (train 1998 to 2019-11, validate cycle 25, time-ordered) and the three cycle folds (each cycle validated by a model trained on the other two) for stability. January-October 2026 is not read.",
+    "selection_folds": [
+      {
+        "name": "select_23_from_24",
+        "train": "cycle_24",
+        "validation": "cycle_23"
+      },
+      {
+        "name": "select_24_from_23",
+        "train": "cycle_23",
+        "validation": "cycle_24"
+      }
+    ]
+  },
+  "preprocessing": {
+    "imputation": "median of the training rows, per feature",
+    "scaling": "standardize with training mean and deviation (logistic regression only)"
+  },
+  "models": {
+    "logistic_regression": {
+      "penalty": "l2",
+      "C": 1.0,
+      "class_weight": "balanced",
+      "max_iter": 2000
+    },
+    "gradient_boosting": {
+      "implementation": "HistGradientBoostingClassifier",
+      "learning_rate": 0.05,
+      "max_iter": 300,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 50,
+      "l2_regularization": 1.0
+    },
+    "random_forest": {
+      "role": "ranking stability check only",
+      "n_estimators": 300,
+      "max_depth": 12,
+      "min_samples_leaf": 20,
+      "max_features": "sqrt",
+      "class_weight": "balanced_subsample"
+    },
+    "random_state": 45
+  },
+  "groups": {
+    "quality": [
+      "bz_fraction",
+      "plasma_fraction"
+    ],
+    "bz": [
+      "bz_mean_nt",
+      "bz_min_nt",
+      "bz_max_nt",
+      "bz_std_nt",
+      "bz_last60_mean_nt",
+      "bz_last30_mean_nt",
+      "bz_last15_mean_nt",
+      "bz_trend_nt",
+      "bz_south_fraction",
+      "bz_south_longest_run",
+      "bs_mean_nt"
+    ],
+    "speed": [
+      "speed_mean_km_s",
+      "speed_max_km_s",
+      "speed_std_km_s",
+      "speed_last60_mean_km_s",
+      "speed_trend_km_s",
+      "speed_step_km_s"
+    ],
+    "bz_speed_coupling": [
+      "ey_mean_mv_m",
+      "ey_max_mv_m",
+      "ey_last60_mean_mv_m"
+    ],
+    "by_bt": [
+      "by_mean_nt",
+      "by_abs_mean_nt",
+      "bt_mean_nt",
+      "bt_max_nt",
+      "b_vector_std_nt",
+      "clock_sin2_half_mean",
+      "newell_mean",
+      "newell_last60_mean",
+      "epsilon_mean_gw",
+      "epsilon_last60_mean_gw",
+      "boyle_mean_kv"
+    ],
+    "density_pressure_temperature": [
+      "density_mean_cm3",
+      "density_max_cm3",
+      "density_last60_mean_cm3",
+      "density_step_cm3",
+      "pressure_mean_npa",
+      "pressure_max_npa",
+      "log10_temperature_mean_k"
+    ],
+    "previous_window": [
+      "prev_bz_mean_nt",
+      "prev_bz_south_fraction",
+      "prev_speed_mean_km_s",
+      "prev_ey_mean_mv_m",
+      "prev_newell_mean",
+      "prev_pressure_mean_npa"
+    ],
+    "context": [
+      "f107_prev_day_sfu",
+      "doy_sin",
+      "doy_cos",
+      "ut_sin",
+      "ut_cos",
+      "l1_delay_min",
+      "l1_offset_re",
+      "imf_wind_share",
+      "imf_ace_share"
+    ],
+    "magnetosphere_state": [
+      "kp_prev_thirds",
+      "kp_prev2_thirds",
+      "kp_max_24h_thirds",
+      "dst_last_nt",
+      "dst_min_6h_nt",
+      "dst_change_3h_nt"
+    ]
+  },
+  "metrics": {
+    "primary": "average_precision",
+    "reported": [
+      "average_precision",
+      "roc_auc",
+      "brier",
+      "precision",
+      "recall",
+      "f1",
+      "events",
+      "rows"
+    ],
+    "threshold": "maximize F1 on the chronologically last 20 % of each fold's training rows; apply unchanged to the validation fold",
+    "threshold_tuning_fraction": 0.2
+  },
+  "importance": {
+    "univariate": [
+      "single-feature average precision (sign chosen on 1998 to 2019-11)",
+      "mutual information with the label (1998 to 2019-11)"
+    ],
+    "redundancy": "Spearman |rho| on 1998 to 2019-11 rows (no labels); hierarchical clustering with complete linkage on 1 - |rho|, cut at 0.1, so every pair inside a cluster has |rho| >= 0.9",
+    "permutation": {
+      "models": [
+        "gradient_boosting",
+        "logistic_regression",
+        "random_forest"
+      ],
+      "on": "validation rows",
+      "scoring": "average_precision",
+      "n_repeats": 5,
+      "also_per_cluster": true
+    },
+    "l1_path": {
+      "C": [
+        0.0003,
+        0.001,
+        0.003,
+        0.01,
+        0.03,
+        0.1,
+        0.3,
+        1.0
+      ],
+      "report": "order in which features enter, per fold; a cross-check of forward selection"
+    },
+    "stability": "Spearman correlation of permutation rankings between folds and between gradient boosting and random forest",
+    "redundancy_max_distance": 0.1,
+    "mutual_information_sample_rows": 20000
+  },
+  "groups_note": "Groups follow the data each feature needs, so they map to collector and source decisions. No group is a starting point for selection.",
+  "reference_sets": {
+    "app_v2_reference": {
+      "features": [
+        "bz_fraction",
+        "plasma_fraction",
+        "bz_mean_nt",
+        "bz_min_nt",
+        "bz_last60_mean_nt",
+        "bz_south_fraction",
+        "speed_mean_km_s",
+        "density_mean_cm3"
+      ],
+      "role": "closest equivalent of the current application features; reported for comparison only, never a starting point"
+    },
+    "full_pool": {
+      "groups": "all",
+      "role": "upper reference"
+    }
+  },
+  "source_ablation": {
+    "alone": "each data group with quality only",
+    "leave_one_out": "full pool without one data group",
+    "role": "how much information each data source carries; input to collector decisions"
+  },
+  "selection": {
+    "start": "quality group only; every other feature is a candidate on equal terms",
+    "step_1_redundancy": "Spearman |rho| on 1998 to 2019-11 rows (no labels); hierarchical clustering with complete linkage on 1 - |rho|, cut at 0.1, so every pair inside a cluster has |rho| >= 0.9; each cluster is represented by its feature with the highest single-feature average precision on those rows",
+    "step_2_forward_selection": {
+      "model": "gradient_boosting with max_iter 100 (other parameters as in models)",
+      "score": "mean validation average precision over the two selection folds",
+      "step": "add the cluster representative that raises the score most",
+      "stop": "best gain below 0.005 or 20 features",
+      "max_iter": 100,
+      "min_gain": 0.005,
+      "max_features": 20
+    },
+    "step_3_pruning": "drop a selected feature if permutation importance <= 0 in both selection folds for both gradient boosting and random forest",
+    "step_4_confirmation": "selected set vs app_v2_reference vs full_pool with all three models in every cycle fold and the forward fold",
+    "source_needed_if": "the selected set uses the group and removing that group's features from it lowers average precision by at least 0.01 in the forward fold and in at least 2 of 3 cycle folds",
+    "all_variants_reported": true,
+    "caveats": [
+      "Previous-block Kp is GFZ definitive here and the NOAA estimate live; its importance may be overstated.",
+      "Density, pressure and temperature differ between instruments (Wind about 1.5 x ACE density).",
+      "Cycle folds use future cycles for training; the forward fold is the time-ordered check.",
+      "Selection scores on cycles 23 and 24 are optimistic; cycle 25 is reported only in confirmation, through the forward fold and the cycle_25 fold."
+    ],
+    "source_min_drop": 0.01,
+    "source_min_cycle_folds": 2
+  }
+}
