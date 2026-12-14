@@ -57,9 +57,18 @@ Magnetic field and plasma values have separate messages because their measuremen
 | `threshold` | Frozen probability threshold of the model |
 | `above_threshold` | `probability_g1_plus >= threshold`, or `null` |
 | `model_version`, `feature_version` | Versions from the model's `selection.json` |
-| `features` | The 10 inputs from `[t−3h, t)`, including valid minute counts |
+| `features` | The model inputs from `[t−3h, t)` and valid minute counts; the fields follow `feature_version` (below) |
 | `sources` | Distinct sources of the inputs; may be empty only without a forecast |
 | `is_simulated`, `run_id` | Same meaning as in measurements |
+
+`features` holds exactly the fields of the message's `feature_version` ([src/messages.py](src/messages.py)). Counts are whole minutes from 0 to 180 (60 for `bz_recent_60_minutes`); other values may be `null`. `bz_minutes` is in both versions.
+
+| `feature_version` | Model | `features` |
+|---|---|---|
+| `kp-features-v2` | `kp-g1-v1` | `bz_gsm_mean_nt`, `speed_mean_km_s`, `density_mean_cm3`, `bz_min_nt`, `bz_recent_60_mean_nt`, `bz_minutes`, `speed_minutes`, `density_minutes`, `bz_negative_minutes`, `bz_recent_60_minutes` |
+| `kp-features-v3` | `kp-g1-v3` | `newell_mean`, `newell_last60_mean`, `pressure_max_npa`, `doy_cos`, `speed_max_km_s`, `ey_max_mv_m`, `ut_cos`, `ey_mean_mv_m`, `bz_minutes`, `plasma_minutes`, `newell_minutes`, `pressure_minutes` |
+
+The `kp-features-v3` fields were added on 2026-12-14 (#44) without a new schema version: a `forecast-v1` message with `kp-features-v2` stays valid, and readers that use only the common fields, such as `bz_minutes`, need no change. [Example](examples/forecast_kp_g1_v3.json)
 
 ## Producer rules
 
