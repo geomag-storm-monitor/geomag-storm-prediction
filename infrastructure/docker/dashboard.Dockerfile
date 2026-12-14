@@ -8,6 +8,7 @@ COPY apps/dashboard/index.html apps/dashboard/tsconfig*.json apps/dashboard/vite
 COPY apps/dashboard/src ./src
 COPY apps/dashboard/tests ./tests
 COPY packages/contracts/examples/api /app/packages/contracts/examples/api
+COPY packages/contracts/examples/forecast.json packages/contracts/examples/forecast_kp_g1_v3.json packages/contracts/examples/forecast_kp_g1_v4.json /app/packages/contracts/examples/
 RUN npm run build
 
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
