@@ -75,7 +75,7 @@ class ForecastTest(unittest.TestCase):
 
     def features(self, batch, run_id=None):
         frame = forecast.measurement_frame(self.spark, batch)
-        return forecast.compute_features(forecast.input_measurements(frame, START, run_id))
+        return forecast.compute_features(forecast.input_measurements(frame, START, run_id), START)
 
     def forecast(self, batch, run_id=None, start=START):
         return forecast.forecast_message(
