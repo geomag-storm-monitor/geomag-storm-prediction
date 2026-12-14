@@ -25,8 +25,8 @@ MEASUREMENT_FIELDS = (
 )
 
 # Model features of a forecast, per feature_version. Counts are whole minutes with the given
-# upper limit; other values may be null. kp-features-v2 belongs to kp-g1-v1; its names stay
-# FEATURE_COUNTS and FEATURE_VALUES. kp-features-v3 belongs to kp-g1-v3 (#44): the 8 model
+# upper limit; other values may be null. kp-features-v2 belonged to kp-g1-v1 (removed in #50);
+# stored messages with it stay valid, and its names stay FEATURE_COUNTS and FEATURE_VALUES. kp-features-v3 belongs to kp-g1-v3 (#44): the 8 model
 # features and the minute counts behind its coverage rule (packages/contracts/src/kp.py).
 # kp-features-v4 belongs to kp-g1-v4 (#48): v3 with the 0.95 percentile instead of the maxima.
 FEATURE_COUNTS = {

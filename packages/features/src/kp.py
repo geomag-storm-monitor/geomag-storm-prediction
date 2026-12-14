@@ -6,7 +6,7 @@ import math
 
 from packages.contracts.src.kp import (
     BLOCK_HOURS, COUNTS_V3, COUNTS_V4, COUPLING_MINUTE_VALUES, FEATURES_V3, FEATURES_V4,
-    JOINT_COUNTS_V3, JOINT_COUNTS_V4, MINUTE_VALUES, PEAKS_V4, PERCENTILE_V4,
+    JOINT_COUNTS_V3, JOINT_COUNTS_V4, PEAKS_V4, PERCENTILE_V4,
 )
 
 
@@ -28,35 +28,6 @@ def unique_minutes(measurements, fields):
             f"{name}_conflict", F.when(low != high, 1).otherwise(0)
         )
     return minutes
-
-
-def summarize_minutes(measurements):
-    minutes = unique_minutes(measurements, MINUTE_VALUES)
-    # Each input block produces the forecast at its exclusive end.
-    return minutes.groupBy(F.window("minute", f"{BLOCK_HOURS} hours")).agg(
-        *[F.avg(name).alias(mean) for name, (mean, _) in MINUTE_VALUES.items()],
-        *[F.count(name).alias(count) for name, (_, count) in MINUTE_VALUES.items()],
-        *[
-            F.sum(f"{name}_conflict").alias(f"{name}_conflicts")
-            for name in MINUTE_VALUES
-        ],
-    ).select(F.col("window.end").alias("forecast_time_utc"), "*").drop("window")
-
-
-def summarize_bz(measurements):
-    """Calculate extra Bz features from [t-3h, t) and [t-60m, t)."""
-    bz = F.col("bz_gsm_nt")
-    minutes = unique_minutes(measurements, ("bz_gsm_nt",)).withColumn(
-        "block", F.window("minute", f"{BLOCK_HOURS} hours")
-    )
-    recent = F.when(F.col("minute") >= F.col("block.end") - F.expr("INTERVAL 60 MINUTES"), bz)
-    return minutes.groupBy("block").agg(
-        F.min(bz).alias("bz_min_nt"),
-        F.sum((bz < 0).cast("int")).alias("bz_negative_minutes"),
-        F.avg(recent).alias("bz_recent_60_mean_nt"),
-        F.count(recent).alias("bz_recent_60_minutes"),
-        F.count(bz).alias("bz_verified_minutes"),
-    ).select(F.col("block.end").alias("forecast_time_utc"), "*").drop("block")
 
 
 def coupling_minutes(measurements):

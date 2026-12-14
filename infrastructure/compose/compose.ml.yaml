@@ -8,32 +8,28 @@ x-ml: &ml
     - ../..:/work
 
 services:
-  # One-off job for the whole historical ML flow. A step is skipped when its output
-  # already exists; the notebooks are executed again on every run.
+  # One-off job for the historical ML flow of the streaming model kp-g1-v4 (#48,
+  # ml/training/kp_model_plan_v4.json) and its EDA notebook. It needs the OMNI 1-min files in
+  # data/raw/omni and GFZ Kp in data/raw/kp-gfz (data/README.md) and never reads 2026. A step
+  # is skipped when its output already exists; the notebook is executed again on every run.
   pipeline:
     <<: *ml
     environment:
-      PYSPARK_SUBMIT_ARGS: "--driver-memory ${SPARK_DRIVER_MEMORY:-3g} pyspark-shell"
+      PYSPARK_SUBMIT_ARGS: "--driver-memory ${SPARK_DRIVER_MEMORY:-4g} pyspark-shell"
     command:
       - sh
       - -ec
       - |
-        echo '== 1/8 download NOAA and GFZ inputs'
-        test -f data/raw/kp-history/manifest.json || python -m ml.training.fetch_kp_history
-        echo '== 2/8 build the feature table'
-        test -d data/processed/kp-history || python -m ml.training.build_kp_table --manifest data/raw/kp-history/manifest.json --cache data/raw/kp-history --output data/processed/kp-history
-        echo '== 3/8 split by time'
-        test -d data/processed/kp-evaluation || python -m ml.evaluation.prepare_kp_splits
-        echo '== 4/8 build Bz features'
-        test -d data/processed/kp-bz-features || python -m ml.training.build_kp_features
-        echo '== 5/8 train and freeze kp-g1-v1'
-        test -d models/kp-g1-v1 || python -m ml.training.train_kp_model
-        echo '== 6/8 evaluate kp-g1-v1'
-        test -d data/processed/kp-model-v1-test || python -m ml.evaluation.evaluate_kp_model
-        echo '== 7/8 compare the v2 candidates'
-        test -f data/processed/kp-model-v2-validation/comparison.json || python -m ml.training.train_kp_model --plan ml/training/kp_model_plan_v2.json --validation-report data/processed/kp-model-v2-validation/comparison.json
-        echo '== 8/8 execute the notebooks'
-        jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=600 --output-dir data/processed/notebooks ml/notebooks/kp_training_eda.ipynb ml/notebooks/kp_model_evaluation.ipynb ml/notebooks/kp_model_analysis.ipynb ml/notebooks/kp_model_validation.ipynb
+        echo '== 1/5 cache OMNI minutes at L1 time'
+        test -f data/processed/omni-1min/provenance.json || python -m ml.training.omni_sources
+        echo '== 2/5 build the kp-training-v4 table'
+        test -d data/processed/kp-table-v4 || python -m ml.training.build_kp_table_v3 --feature-version kp-features-v4
+        echo '== 3/5 compare the kp-g1-v4 candidates'
+        test -f data/processed/kp-model-v4-validation/report.json || python -m ml.training.train_kp_model_v3 --plan ml/training/kp_model_plan_v4.json --table data/processed/kp-table-v4 --validation-report data/processed/kp-model-v4-validation/report.json
+        echo '== 4/5 train and freeze kp-g1-v4'
+        test -d models/kp-g1-v4 || python -m ml.training.train_kp_model_v3 --plan ml/training/kp_model_plan_v4.json --table data/processed/kp-table-v4 --output models/kp-g1-v4
+        echo '== 5/5 execute the EDA notebook'
+        jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=600 --output-dir data/processed/notebooks ml/notebooks/kp_training_eda.ipynb
 
   # One-off job for kp-g1-v3 (#44), started on its own:
   #   docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v3
@@ -56,30 +52,6 @@ services:
         test -f data/processed/kp-model-v3-validation/report.json || python -m ml.training.train_kp_model_v3 --validation-report data/processed/kp-model-v3-validation/report.json
         echo '== 4/4 train and freeze kp-g1-v3'
         test -d models/kp-g1-v3 || python -m ml.training.train_kp_model_v3
-
-  # One-off job for kp-g1-v4 (#48, ml/training/kp_model_plan_v4.json), started on its own:
-  #   docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v4
-  # Same inputs as kp-v3; the comparison with v3 also needs data/processed/kp-table-v3 and
-  # data/processed/kp-model-v3-validation/report.json. It never reads 2026.
-  kp-v4:
-    <<: *ml
-    profiles: ["v4"]
-    environment:
-      PYSPARK_SUBMIT_ARGS: "--driver-memory ${SPARK_DRIVER_MEMORY:-4g} pyspark-shell"
-    command:
-      - sh
-      - -ec
-      - |
-        echo '== 1/5 cache OMNI minutes at L1 time'
-        test -f data/processed/omni-1min/provenance.json || python -m ml.training.omni_sources
-        echo '== 2/5 build the kp-training-v4 table'
-        test -d data/processed/kp-table-v4 || python -m ml.training.build_kp_table_v3 --feature-version kp-features-v4
-        echo '== 3/5 compare the kp-g1-v4 candidates'
-        test -f data/processed/kp-model-v4-validation/report.json || python -m ml.training.train_kp_model_v3 --plan ml/training/kp_model_plan_v4.json --table data/processed/kp-table-v4 --validation-report data/processed/kp-model-v4-validation/report.json
-        echo '== 4/5 compare kp-g1-v4 with kp-g1-v3 on the validation folds'
-        test -f data/processed/kp-model-v4-validation/comparison_v3.json || python -m ml.evaluation.compare_kp_v3_v4
-        echo '== 5/5 train and freeze kp-g1-v4'
-        test -d models/kp-g1-v4 || python -m ml.training.train_kp_model_v3 --plan ml/training/kp_model_plan_v4.json --table data/processed/kp-table-v4 --output models/kp-g1-v4
 
   # Starts after the pipeline succeeds. The log prints the address with its access token.
   jupyter:
