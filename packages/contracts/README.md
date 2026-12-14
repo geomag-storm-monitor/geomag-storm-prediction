@@ -71,7 +71,7 @@ Magnetic field and plasma values have separate messages because their measuremen
 
 The `kp-features-v3` fields were added on 2026-12-14 (#44) without a new schema version: a `forecast-v1` message with `kp-features-v2` stays valid, and readers that use only the common fields, such as `bz_minutes`, need no change. [Example](examples/forecast_kp_g1_v3.json)
 
-`kp-features-v4` (#48) is `kp-features-v3` with the maxima of pressure (nPa), speed (km/s) and Ey (mV/m) replaced by the exact 0.95 percentile of the same minute values (linear interpolation, null minutes left out), so single plasma spikes do not raise them. It was added without a new schema version, like v3.
+`kp-features-v4` (#48) is `kp-features-v3` with the maxima of pressure (nPa), speed (km/s) and Ey (mV/m) replaced by the exact 0.95 percentile of the same minute values (linear interpolation, null minutes left out), so single plasma spikes do not raise them. It was added without a new schema version, like v3. [Example](examples/forecast_kp_g1_v4.json)
 
 ## Producer rules
 

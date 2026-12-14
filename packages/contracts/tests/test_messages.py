@@ -21,7 +21,7 @@ class MessageContractTest(unittest.TestCase):
             with self.subTest(name):
                 messages.validate_measurement(example(name))
         for name in ("forecast", "forecast_above_threshold", "forecast_simulated",
-                     "forecast_insufficient_data", "forecast_kp_g1_v3"):
+                     "forecast_insufficient_data", "forecast_kp_g1_v3", "forecast_kp_g1_v4"):
             with self.subTest(name):
                 messages.validate_forecast(example(name))
 
