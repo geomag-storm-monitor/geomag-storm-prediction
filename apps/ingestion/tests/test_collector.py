@@ -63,6 +63,16 @@ class CollectorTest(unittest.TestCase):
         with self.assertLogs("ingestion", "ERROR"):
             self.assertEqual(running.poll(), {"plasma": None, "mag": 1})
 
+    def test_a_record_without_by_is_published_and_reported(self):
+        record = mag("2026-12-08T13:38:00")
+        del record["by_gsm"]
+        sent = []
+        running = collector(sent.append, lambda url: [record])
+        with self.assertLogs("ingestion", "WARNING") as logs:
+            self.assertEqual(running.poll(), {"mag": 1})
+        self.assertEqual((sent[0]["bz_gsm_nt"], sent[0]["by_gsm_nt"]), (1.18, None))
+        self.assertIn("by_gsm_nt", logs.output[0])
+
     def test_stale_data_is_reported(self):
         running = collector(lambda message: None, lambda url: [mag("2026-12-08T12:00:00")])
         with self.assertLogs("ingestion", "WARNING") as logs:
