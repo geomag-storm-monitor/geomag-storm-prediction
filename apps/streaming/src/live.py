@@ -39,7 +39,7 @@ def current_block(now):
 def archived_measurements(spark, archive_path, since):
     """The archived measurements of the days from since (a UTC time) on."""
     try:
-        stored = spark.read.parquet(archive_path)
+        stored = spark.read.schema(archive.STORED_COLUMNS).parquet(archive_path)
     except AnalysisException:  # nothing has been archived yet
         return forecast.measurement_frame(spark, [])
     return stored.where(F.col("date") >= F.lit(since.date()))

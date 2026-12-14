@@ -15,9 +15,11 @@ from pyspark.sql.types import (
 )
 
 from packages.contracts.src import messages
-from packages.contracts.src.kp import BLOCK, MINUTE_VALUES, MODEL_FEATURE_VERSION
+from packages.contracts.src.kp import BLOCK, MODEL_FEATURE_VERSION
 from packages.features.src.kp import summarize_bz, summarize_minutes
 
+# Every value of a measurement message: Bz and By (mag), speed and density (plasma).
+VALUE_COLUMNS = tuple(field for fields in messages.VALUE_FIELDS.values() for field in fields)
 # The fields of a measurement message that the forecast needs.
 MEASUREMENT_COLUMNS = StructType([
     StructField("event_id", StringType()),
@@ -25,7 +27,7 @@ MEASUREMENT_COLUMNS = StructType([
     StructField("received_at_utc", TimestampType()),
     StructField("source", StringType()),
     StructField("quality", LongType()),
-    *[StructField(name, DoubleType()) for name in MINUTE_VALUES],
+    *[StructField(name, DoubleType()) for name in VALUE_COLUMNS],
     StructField("is_simulated", BooleanType()),
     StructField("run_id", StringType()),
 ])
@@ -39,7 +41,7 @@ def measurement_frame(spark, batch):
             return None
         if field.endswith("_utc"):
             return datetime.strptime(found, messages.TIME_FORMAT).replace(tzinfo=timezone.utc)
-        return float(found) if field in MINUTE_VALUES else found
+        return float(found) if field in VALUE_COLUMNS else found
 
     rows = [tuple(value(message, field) for field in MEASUREMENT_COLUMNS.names) for message in batch]
     return spark.createDataFrame(rows, MEASUREMENT_COLUMNS)
