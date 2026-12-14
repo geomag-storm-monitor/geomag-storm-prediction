@@ -20,11 +20,13 @@ QUIET = {"bz_gsm_nt": (1.0, 1.5), "by_gsm_nt": (2.0, 1.5),
          "speed_km_s": (400.0, 8.0), "density_cm3": (5.0, 0.5)}
 STORM = {"bz_gsm_nt": (-15.0, 2.0), "by_gsm_nt": (-6.0, 2.0),
          "speed_km_s": (650.0, 15.0), "density_cm3": (15.0, 2.0)}
-# Each scenario: its values and how long before the block the measurements stop.
+# Each scenario: its values and how long before the block the measurements stop. The gap
+# leaves 50 minutes, fewer than the 60 that kp-g1-v3 needs, and none in the last hour, which
+# kp-g1-v1 needs; both models give insufficient_data.
 SCENARIOS = {
     "quiet": (QUIET, timedelta(0)),
     "storm": (STORM, timedelta(0)),
-    "gap": (QUIET, timedelta(minutes=90)),
+    "gap": (QUIET, timedelta(minutes=130)),
 }
 
 

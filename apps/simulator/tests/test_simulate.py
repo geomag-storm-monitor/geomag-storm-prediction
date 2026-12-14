@@ -51,7 +51,7 @@ class GenerateTest(unittest.TestCase):
 
     def test_the_gap_stops_the_data_before_the_block(self):
         found = times(simulate.generate("gap", BLOCK, "demo"))
-        self.assertEqual((len(found), found[-2], found[-1]), (91, "10:29", "12:00"))
+        self.assertEqual((len(found), found[-2], found[-1]), (51, "09:49", "12:00"))
 
     def test_a_storm_has_a_southward_field_and_fast_wind(self):
         batch = simulate.generate("storm", BLOCK, "demo")
