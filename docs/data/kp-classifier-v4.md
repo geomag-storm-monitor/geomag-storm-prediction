@@ -96,7 +96,8 @@ Dla porównania `ey_mean_mv_m` ma korelację 0,95, a `newell_mean` 0,94. W okres
 ## Odtworzenie
 
 ```powershell
-docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v4
+docker compose -f infrastructure/compose/compose.ml.yaml run --rm pipeline
+docker compose -f infrastructure/compose/compose.ml.yaml run --rm --no-deps pipeline python -m ml.evaluation.compare_kp_v3_v4
 ```
 
-Job buduje tabelę `data/processed/kp-table-v4/`, porównuje kandydatów (`data/processed/kp-model-v4-validation/report.json`), porównuje v4 z v3 (`comparison_v3.json`) i zapisuje `models/kp-g1-v4/`. Potrzebuje tych samych plików źródłowych co `kp-v3`, a do porównania także tabeli i raportu walidacji v3 ([instrukcja](../../infrastructure/docker/README.md#kp-g1-v4)). Kontrolę SOLAR1 uruchamia `python -m ml.evaluation.kp_solar1_agreement_v4` (raport w `data/processed/kp-solar1-agreement-v4/`). Streaming ładuje `models/kp-g1-v4/` domyślnie; `MODEL_PATH=models/kp-g1-v3` uruchamia poprzedni model.
+Job `pipeline` buduje tabelę `data/processed/kp-table-v4/`, porównuje kandydatów (`data/processed/kp-model-v4-validation/report.json`), zapisuje `models/kp-g1-v4/` i wykonuje [notatnik EDA](../../ml/notebooks/kp_training_eda.ipynb). Drugie polecenie porównuje v4 z v3 (`comparison_v3.json`). Potrzebuje tych samych plików źródłowych co `kp-v3`, a do porównania także tabeli i raportu walidacji v3 ([instrukcja](../../infrastructure/docker/README.md#start)). Kontrolę SOLAR1 uruchamia `python -m ml.evaluation.kp_solar1_agreement_v4` (raport w `data/processed/kp-solar1-agreement-v4/`). Streaming ładuje `models/kp-g1-v4/` domyślnie; `MODEL_PATH=models/kp-g1-v3` uruchamia poprzedni model.

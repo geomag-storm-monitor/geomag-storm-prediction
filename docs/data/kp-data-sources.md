@@ -47,6 +47,8 @@ W tabeli mamy 32 bloki, w tym 18 bloków klasy 0 i 14 bloków G1+. Każdy blok m
 
 ## Uruchomienie lokalne
 
+> **Historia.** Tabelę kontrolną z maja 2024 i tabelę `kp-training-v1` budował kod usunięty w #50 (commit `9767d3e`); polecenia poniżej działają tylko w tej wersji. Definicja celu i etykiety powyżej obowiązuje nadal. Aktualny przepływ: [infrastructure/docker/README.md](../../infrastructure/docker/README.md).
+
 Z katalogu głównego repozytorium, w środowisku z Pythonem 3.12 i Javą 17, uruchom poniższe polecenia. Na Windowsie można użyć WSL lub lokalnego kontenera Linux. Zapis Parquet zweryfikowano w kontenerze, ponieważ Hadoop uruchomiony bezpośrednio w Windows wymaga dodatkowych bibliotek.
 
 ```sh
@@ -55,7 +57,7 @@ python -m ml.training.build_kp_table
 python -m unittest ml.tests.test_kp_table
 ```
 
-Polecenie weryfikuje sumy SHA-256 z [manifestu źródeł](../../ml/training/kp_may_2024.json), pobiera brakujące pliki do `data/raw/kp-may-2024/` i zapisuje wynik w `data/processed/kp-may-2024/`. Dane są ignorowane przez Git. Jeśli katalog wynikowy już istnieje, podaj nową ścieżkę przez `--output`.
+Polecenie weryfikuje sumy SHA-256 z [manifestu źródeł](https://github.com/geomag-storm-monitor/geomag-storm-prediction/blob/9767d3ed02824da405779794c0ca9d653e24a48b/ml/training/kp_may_2024.json), pobiera brakujące pliki do `data/raw/kp-may-2024/` i zapisuje wynik w `data/processed/kp-may-2024/`. Dane są ignorowane przez Git. Jeśli katalog wynikowy już istnieje, podaj nową ścieżkę przez `--output`.
 
 - `training.parquet/` zawiera tabelę, którą można odczytać w PySpark przez `spark.read.parquet(...)`.
 - `provenance.json` zawiera wersję schematu i Spark, zakres UTC, wersje źródeł, sumy SHA-256, warunki użycia, czas zapisu w lokalnej pamięci podręcznej oraz statystyki braków i duplikatów. Zakres wejściowy kończy się 12 maja o 21:00 UTC, kiedy zaczyna się ostatni prognozowany blok.

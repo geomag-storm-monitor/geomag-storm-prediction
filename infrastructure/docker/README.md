@@ -10,9 +10,9 @@ Start Docker Desktop, then run this PowerShell command from the repository root.
 docker compose -f infrastructure/compose/compose.ml.yaml up --build
 ```
 
-The `pipeline` service downloads the inputs, builds the table and splits, trains and evaluates `kp-g1-v1`, compares the `v2` candidates, and executes the four notebooks. The `jupyter` service starts after it succeeds. Open the `http://127.0.0.1:8888/tree?token=...` address from the log. The port is published only on this computer. Press `Ctrl+C` to stop.
+The `pipeline` service builds the `kp-g1-v4` model used by streaming (#48, plan `ml/training/kp_model_plan_v4.json`) and executes the [EDA notebook](../../ml/notebooks/kp_training_eda.ipynb). It needs the NASA OMNI 1-min and GFZ Kp files of 1998–2025 listed in [data/README.md](../../data/README.md); it downloads nothing and never reads 2026. The `jupyter` service starts after it succeeds. Open the `http://127.0.0.1:8888/tree?token=...` address from the log. The port is published only on this computer. Press `Ctrl+C` to stop.
 
-The first run downloads about 268 MB from `archive.data.noaa.gov` and `datapub.gfz.de`. Later runs skip every step whose output already exists.
+Later runs skip every step whose output already exists; the notebook is executed again.
 
 Executed notebooks are saved in `data/processed/notebooks/`. Work on those copies; saving outputs into `ml/notebooks/` would change tracked files. The next run replaces the copies.
 
@@ -24,7 +24,7 @@ Open Jupyter without running the pipeline:
 docker compose -f infrastructure/compose/compose.ml.yaml up --no-deps jupyter
 ```
 
-Give Spark more memory than the default `3g` if a step fails with `OutOfMemoryError`:
+Give Spark more memory than the default `4g` if a step fails with `OutOfMemoryError`:
 
 ```powershell
 $env:SPARK_DRIVER_MEMORY = "5g"
@@ -38,15 +38,19 @@ To repeat a step, delete its output and the outputs of the steps after it:
 
 | Step | Output |
 |---|---|
-| Download | `data/raw/kp-history/manifest.json` |
-| Table | `data/processed/kp-history/` |
-| Splits | `data/processed/kp-evaluation/` |
-| Bz features | `data/processed/kp-bz-features/` |
-| Training | `models/kp-g1-v1/` |
-| Test | `data/processed/kp-model-v1-test/` |
-| `v2` comparison | `data/processed/kp-model-v2-validation/` |
+| OMNI cache (trailing shift median) | `data/processed/omni-1min/` |
+| Table | `data/processed/kp-table-v4/` |
+| Candidate comparison | `data/processed/kp-model-v4-validation/report.json` |
+| Training | `models/kp-g1-v4/` |
+| EDA notebook | `data/processed/notebooks/kp_training_eda.ipynb` |
 
-Deleting the manifest removes the pinned input versions; a new download may select newer NOAA files.
+The comparison of `kp-g1-v4` with `kp-g1-v3` on folds A, B and C needs the `kp-v3` table and validation report below. It writes `data/processed/kp-model-v4-validation/comparison_v3.json`:
+
+```powershell
+docker compose -f infrastructure/compose/compose.ml.yaml run --rm --no-deps pipeline python -m ml.evaluation.compare_kp_v3_v4
+```
+
+Results: [kp-classifier-v4.md](../../docs/data/kp-classifier-v4.md). The `kp-g1-v1` flow on NOAA DSCOVR (#13–#28) was removed in #50; its code is in commit `9767d3e` and its results in [kp-classifier.md](../../docs/data/kp-classifier.md).
 
 ## kp-g1-v3
 
@@ -65,24 +69,6 @@ docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v3
 
 Steps whose output exists are skipped, so delete an output and those after it to repeat a step. The table step refuses a cache built with another shift method. Results and the one-time 2026 test: [kp-classifier-v3.md](../../docs/data/kp-classifier-v3.md).
 
-## kp-g1-v4
-
-The streaming service uses `kp-g1-v4` (#48, plan `ml/training/kp_model_plan_v4.json`): `kp-g1-v3` with the 0.95 percentile instead of the maxima of speed, Ey and pressure, and a threshold that meets the acceptance criteria in every validation fold. It needs the same raw files as `kp-v3`; its step 4 also reads the `kp-v3` table and validation report:
-
-```powershell
-docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v4
-```
-
-| Step | Output |
-|---|---|
-| OMNI cache (trailing shift median) | `data/processed/omni-1min/` |
-| Table | `data/processed/kp-table-v4/` |
-| Candidate comparison | `data/processed/kp-model-v4-validation/report.json` |
-| Comparison with `kp-g1-v3` on folds A, B and C | `data/processed/kp-model-v4-validation/comparison_v3.json` |
-| Training | `models/kp-g1-v4/` |
-
-No step reads 2026. Results: [kp-classifier-v4.md](../../docs/data/kp-classifier-v4.md).
-
 ## Differences from the documented results
 
-Spark runs in local mode here, not on the two-executor cluster described in `docs/data/kp-classifier.md`, so small numeric differences are possible.
+Spark runs in local mode here, so results can differ slightly from runs on a cluster.

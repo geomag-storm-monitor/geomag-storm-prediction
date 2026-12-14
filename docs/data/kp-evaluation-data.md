@@ -1,5 +1,7 @@
 # Dane do oceny klasyfikatora G1+
 
+> **Historia.** Ten dokument opisuje `kp-g1-v1` na danych NOAA DSCOVR (tabela `kp-training-v1`, cechy `kp-features-v2`). Kod tego przepływu usunięto w #50; jest w commicie `9767d3e`, a polecenia poniżej działają tylko w tej wersji. Aktualny model `kp-g1-v4` opisuje [kp-classifier-v4.md](kp-classifier-v4.md).
+
 ## Zakres historyczny
 
 Tabela obejmuje 23 376 trzygodzinnych bloków UTC z lat 2018–2025. Wśród nich 710 bloków ma klasę G1+. Dla każdego bloku dostępna jest ostateczna etykieta Kp z GFZ. Wiatru słonecznego dostarczają minutowe produkty DSCOVR `m1m` i `f1m`. Reguły wyznaczania cech, jakości i etykiet są wspólne z tabelą kontrolną z maja 2024. [Źródła i kontrakt tabeli](kp-data-sources.md)
@@ -58,7 +60,7 @@ W kolejnych uruchomieniach wykorzystaj zachowany manifest, który przypina wersj
 
 ## Wyniki EDA na treningu
 
-Notatnik odczytuje wyłącznie `split=train` i sprawdza górną granicę czasową. G1+ wystąpiło w 1,57% bloków. Mediana długości epizodu to jeden blok, a najdłuższy epizod trwał 10 bloków. Wśród dostępnych pomiarów mediana średniego Bz wyniosła −3,63 nT dla G1+ i −0,08 nT dla klasy 0. Mediany prędkości wyniosły odpowiednio 491 i 399 km/s, a gęstości 10,98 i 6,82 cm⁻³. Te różnice uzasadniają porównanie cech w modelu. [Notatnik Jupyter](../../ml/notebooks/kp_training_eda.ipynb)
+Wyniki poniżej pochodzą z ówczesnej wersji notatnika (commit `9767d3e`). Obecny [notatnik EDA](../../ml/notebooks/kp_training_eda.ipynb) opisuje tabelę `kp-training-v4`. Notatnik odczytywał wyłącznie `split=train` i sprawdzał górną granicę czasową. G1+ wystąpiło w 1,57% bloków. Mediana długości epizodu to jeden blok, a najdłuższy epizod trwał 10 bloków. Wśród dostępnych pomiarów mediana średniego Bz wyniosła −3,63 nT dla G1+ i −0,08 nT dla klasy 0. Mediany prędkości wyniosły odpowiednio 491 i 399 km/s, a gęstości 10,98 i 6,82 cm⁻³. Te różnice uzasadniają porównanie cech w modelu. 
 
 Co najmniej jednej cechy brakowało w 10,04% dodatnich bloków i 14,18% pozostałych. To porównanie opisuje łącznie cały okres treningowy, w którym pokrycie silnie zmieniało się między latami. Odrzucenie wszystkich niepełnych bloków usunęłoby 23 dodatnie bloki. Zachowujemy braki i liczniki pokrycia. Na walidacji porównamy podstawowe średnie ze wzbogaconym zestawem cech obejmującym minimum Bz, czas z ujemnym Bz i wybrane krótsze okna. Regułę wydawania prognozy w warunkach niepełnych danych również wybierzemy na walidacji.
 

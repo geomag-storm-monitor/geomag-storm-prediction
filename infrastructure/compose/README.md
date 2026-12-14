@@ -30,7 +30,7 @@ After editing the dashboard, rebuild its image with `docker compose -f infrastru
 
 ## Model
 
-The `streaming` service reads `models/kp-g1-v4/` from this computer; Git does not contain it, so [build it with the ML flow](../docker/README.md#kp-g1-v4) first. To run an earlier model, set `MODEL_PATH=models/kp-g1-v3` or `MODEL_PATH=models/kp-g1-v1` for the service. Without it the service logs `No model in ...` and keeps restarting while the other services work. `up --wait` can still report success, so check its log. To leave it out:
+The `streaming` service reads `models/kp-g1-v4/` from this computer; Git does not contain it, so [build it with the ML flow](../docker/README.md#start) first. To run the previous model, set `MODEL_PATH=models/kp-g1-v3` for the service. Without it the service logs `No model in ...` and keeps restarting while the other services work. `up --wait` can still report success, so check its log. To leave it out:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml up -d --wait kafka ingestion postgres consumer api
