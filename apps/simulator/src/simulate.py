@@ -15,9 +15,11 @@ from packages.contracts.src import messages
 
 MINUTE = timedelta(minutes=1)
 WINDOW = timedelta(hours=3)
-# Typical value and random spread: Bz in nT, speed in km/s, density in protons per cm3.
-QUIET = {"bz_gsm_nt": (1.0, 1.5), "speed_km_s": (400.0, 8.0), "density_cm3": (5.0, 0.5)}
-STORM = {"bz_gsm_nt": (-15.0, 2.0), "speed_km_s": (650.0, 15.0), "density_cm3": (15.0, 2.0)}
+# Typical value and random spread: Bz and By in nT, speed in km/s, density in protons per cm3.
+QUIET = {"bz_gsm_nt": (1.0, 1.5), "by_gsm_nt": (2.0, 1.5),
+         "speed_km_s": (400.0, 8.0), "density_cm3": (5.0, 0.5)}
+STORM = {"bz_gsm_nt": (-15.0, 2.0), "by_gsm_nt": (-6.0, 2.0),
+         "speed_km_s": (650.0, 15.0), "density_cm3": (15.0, 2.0)}
 # Each scenario: its values and how long before the block the measurements stop.
 SCENARIOS = {
     "quiet": (QUIET, timedelta(0)),

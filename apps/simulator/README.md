@@ -4,8 +4,8 @@ Publishes synthetic solar wind to `solarwind.measurements.v1`, marked `is_simula
 
 | Scenario | Data | Forecast of `kp-g1-v1` |
 |---|---|---|
-| `quiet` | Bz near +1 nT, 400 km/s, 5 cm⁻³ | about 0.3%, below the threshold |
-| `storm` | Bz near −15 nT, 650 km/s, 15 cm⁻³ | about 99%, above the threshold |
+| `quiet` | Bz near +1 nT, By near +2 nT, 400 km/s, 5 cm⁻³ | about 0.3%, below the threshold |
+| `storm` | Bz near −15 nT, By near −6 nT, 650 km/s, 15 cm⁻³ | about 99%, above the threshold |
 | `gap` | Quiet values that stop 90 minutes before the block | `insufficient_data` |
 
 The forecasts were computed on 2026-12-09 with seeds 0 to 2. They show how this model reacts to these made-up values, not how well it predicts storms.

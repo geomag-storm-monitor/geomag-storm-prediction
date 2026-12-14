@@ -19,7 +19,7 @@ DOWNLOAD_ERRORS = (OSError, http.client.HTTPException, EOFError, zlib.error, Val
 
 # For each kind of message: contract field -> NOAA field.
 NOAA_FIELDS = {
-    "mag": {"bz_gsm_nt": "bz_gsm"},
+    "mag": {"bz_gsm_nt": "bz_gsm", "by_gsm_nt": "by_gsm"},
     "plasma": {"speed_km_s": "proton_speed", "density_cm3": "proton_density"},
 }
 

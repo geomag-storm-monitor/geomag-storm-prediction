@@ -11,9 +11,9 @@ NOW = datetime(2026, 12, 8, 13, 40, tzinfo=timezone.utc)
 
 
 # Hand-written records with the shape of the NOAA files; the values are test values.
-def mag(time_tag, bz=1.18):
+def mag(time_tag, bz=1.18, by=-2.5):
     return {"time_tag": time_tag, "active": True, "source": "SOLAR1", "bz_gsm": bz,
-            "overall_quality": 0}
+            "by_gsm": by, "overall_quality": 0}
 
 
 def collector(publish, fetch, urls=None):

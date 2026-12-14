@@ -27,7 +27,8 @@ class NormalizeTest(unittest.TestCase):
         self.assertEqual(newest["event_id"], "SOLAR1:plasma:2026-12-08T15:56:00Z:live")
         self.assertEqual((newest["speed_km_s"], newest["density_cm3"]), (474.9, 1.47))
         self.assertEqual(newest["received_at_utc"], RECEIVED)
-        self.assertEqual(noaa.normalize(sample("mag"), "mag", RECEIVED)[0][-1]["bz_gsm_nt"], -0.08)
+        newest_mag = noaa.normalize(sample("mag"), "mag", RECEIVED)[0][-1]
+        self.assertEqual((newest_mag["bz_gsm_nt"], newest_mag["by_gsm_nt"]), (-0.08, -4.02))
 
     def test_missing_values_stay_null(self):
         record = {**sample("wind")[0], "active": True, "proton_speed": None, "proton_density": None}
@@ -35,12 +36,20 @@ class NormalizeTest(unittest.TestCase):
         self.assertIsNone(message["speed_km_s"])
         self.assertIsNone(message["density_cm3"])
 
+    def test_a_missing_by_value_stays_null(self):
+        record = {**sample("mag")[1], "by_gsm": None}
+        message = noaa.to_message(record, "mag", RECEIVED)
+        self.assertIsNone(message["by_gsm_nt"])
+        self.assertIsNotNone(message["bz_gsm_nt"])
+
     def test_malformed_records_are_counted_and_skipped(self):
         good = next(record for record in sample("mag") if record["active"])
         without_value = {key: value for key, value in good.items() if key != "bz_gsm"}
-        bad = [{**good, "time_tag": "yesterday"}, {**good, "bz_gsm": "1.0"}, without_value, None]
+        without_by = {key: value for key, value in good.items() if key != "by_gsm"}
+        bad = [{**good, "time_tag": "yesterday"}, {**good, "bz_gsm": "1.0"}, without_value,
+               {**good, "by_gsm": "1.0"}, without_by, None]
         result, rejected = noaa.normalize([good, *bad], "mag", RECEIVED)
-        self.assertEqual((len(result), rejected), (1, 4))
+        self.assertEqual((len(result), rejected), (1, 6))
 
 
 if __name__ == "__main__":

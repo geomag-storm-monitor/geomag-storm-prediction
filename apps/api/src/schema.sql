@@ -19,6 +19,12 @@ CREATE TABLE IF NOT EXISTS measurements (
     CHECK (is_simulated = (run_id IS NOT NULL))
 );
 
+-- By was added to measurement-v1 later (#44). Adding it here, and not in CREATE TABLE above,
+-- gives a new database and one created before the change the same column and check.
+-- When the column already exists, the statement changes nothing. Older rows keep NULL.
+ALTER TABLE measurements ADD COLUMN IF NOT EXISTS by_gsm_nt double precision
+    CHECK (kind = 'mag' OR by_gsm_nt IS NULL);
+
 -- The API reads one kind over a time range.
 CREATE INDEX IF NOT EXISTS measurements_kind_time ON measurements (kind, measurement_time_utc);
 

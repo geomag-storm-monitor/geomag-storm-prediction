@@ -34,13 +34,34 @@ class DatabaseTest(DatabaseTestCase):
         for name in ("measurement_mag", "measurement_plasma", "measurement_simulated_mag"):
             self.assertTrue(store.save_measurement(self.connection, example(name)))
         stored = {row[0]: row[1:] for row in self.rows(
-            "event_id, bz_gsm_nt, speed_km_s, density_cm3, is_simulated, run_id")}
+            "event_id, bz_gsm_nt, by_gsm_nt, speed_km_s, density_cm3, is_simulated, run_id")}
         for name in ("measurement_mag", "measurement_plasma", "measurement_simulated_mag"):
             message = example(name)
             self.assertEqual(stored[message["event_id"]], tuple(
                 message.get(column) for column in
-                ("bz_gsm_nt", "speed_km_s", "density_cm3", "is_simulated", "run_id")
+                ("bz_gsm_nt", "by_gsm_nt", "speed_km_s", "density_cm3", "is_simulated", "run_id")
             ))
+
+    def test_a_message_without_by_is_stored_with_null(self):
+        old = {key: value for key, value in example("measurement_mag").items() if key != "by_gsm_nt"}
+        self.assertTrue(store.save_measurement(self.connection, old))
+        self.assertEqual(self.rows("by_gsm_nt"), [(None,)])
+
+    def test_a_table_from_before_by_gets_the_column(self):
+        self.connection.execute("DROP TABLE measurements")
+        self.connection.execute(store.SCHEMA.read_text(encoding="utf-8").split("ALTER TABLE")[0])
+        self.connection.execute(
+            "INSERT INTO measurements (event_id, schema_version, kind, measurement_time_utc, "
+            "received_at_utc, source, bz_gsm_nt, is_simulated) VALUES ('old', 'measurement-v1', "
+            "'mag', now(), now(), 'SOLAR1', 1.0, false)")
+        store.create_tables(self.connection)
+        store.create_tables(self.connection)  # a second run changes nothing
+        self.assertEqual(self.rows("event_id, by_gsm_nt"), [("old", None)])
+        with self.assertRaises(Exception):  # By belongs only to magnetic field rows
+            self.connection.execute(
+                "INSERT INTO measurements (event_id, schema_version, kind, measurement_time_utc, "
+                "received_at_utc, source, by_gsm_nt, is_simulated) VALUES ('p', 'measurement-v1', "
+                "'plasma', now(), now(), 'SOLAR1', 1.0, false)")
 
     def test_a_repeated_delivery_keeps_the_first_receipt_time(self):
         first = example("measurement_mag")

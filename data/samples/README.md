@@ -25,6 +25,7 @@ Pełne pliki obejmują mniej więcej ostatnią dobę i mają około 1,6 MB oraz 
 | `active` | — | publikujemy tylko `true` |
 | `overall_quality` | `quality` | ocena jakości; do cech wchodzi `0` |
 | `bz_gsm` | `bz_gsm_nt` | składowa Bz w układzie GSM, nT |
+| `by_gsm` | `by_gsm_nt` | składowa By w układzie GSM, nT |
 | `proton_speed` | `speed_km_s` | prędkość protonów, km/s |
 | `proton_density` | `density_cm3` | gęstość protonów, cm⁻³ |
 
