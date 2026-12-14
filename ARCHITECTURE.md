@@ -51,4 +51,3 @@ Kafka topics and the versioned measurement and forecast messages are defined in 
 - **Model and feature design:** validate available data, time windows, missing-data handling, and batch/stream parity before choosing the final pipeline.
 - **Operational details:** select compatible dependency versions, retention periods, alert thresholds, and deployment settings during implementation.
 
-Detailed design notes and diagrams belong in `docs/architecture/`.

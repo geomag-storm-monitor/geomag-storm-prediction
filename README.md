@@ -5,7 +5,7 @@ A project for analyzing solar wind data and forecasting geomagnetic disturbances
 - `apps/` — NOAA ingestion, simulator, streaming, API, and dashboard.
 - `ml/` — data exploration, model training, and evaluation.
 - `packages/` — shared features and data contracts.
-- `data/`, `docs/`, `infrastructure/`, `scripts/`, `tests/` — sample data, documentation, environment configuration, and tests.
+- `data/`, `docs/`, `infrastructure/` — sample data, documentation, and environment configuration. Tests live next to the code they check (`apps/*/tests`, `ml/tests`, `packages/*/tests`).
 
 The planned stack includes Python, PySpark, Spark MLlib, Kafka, Parquet, FastAPI, PostgreSQL, React, TypeScript, and Docker Compose. Integration details and versions remain to be determined.
 
