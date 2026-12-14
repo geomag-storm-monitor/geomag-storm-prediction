@@ -1,5 +1,9 @@
 """Build the kp-training-v3 table: kp-features-v3 from OMNI 1-min history and GFZ Kp labels.
 
+With --feature-version kp-features-v4 it builds kp-training-v4 (#48) the same way: the same
+minutes, labels and blocks, with the 0.95 percentile instead of the maxima of pressure, speed
+and Ey (packages/contracts/src/kp.py).
+
 One row per forecast time t on the 3-hour UTC grid. The features come from the OMNI minutes
 of [t - 3 h, t) at L1 measurement time (ml/training/omni_sources.py) and are computed by the
 same Spark functions as the live forecast (packages/features/src/kp.py). The label is GFZ
@@ -27,8 +31,9 @@ import numpy as np
 from ml.training.kp_sources import read_gfz_wdc
 from ml.training.omni_sources import epoch_minute, load_minutes
 from packages.contracts.src.kp import (
-    BLOCK, BLOCK_HOURS, COUNTS_V3, COUPLING_MINUTE_VALUES, FEATURE_VERSION_V3, G1_KP_THIRDS, JOINT_COUNTS_V3,
-    TRAINING_COLUMNS_V3, TRAINING_SCHEMA_V3,
+    BLOCK, BLOCK_HOURS, COUNTS_V3, COUPLING_MINUTE_VALUES, FEATURE_VERSION_V3, FEATURE_VERSION_V4,
+    G1_KP_THIRDS, JOINT_COUNTS_V3, PERCENTILE_V4, TRAINING_COLUMNS_V3, TRAINING_COLUMNS_V4,
+    TRAINING_SCHEMA_V3, TRAINING_SCHEMA_V4,
 )
 from packages.features.src.kp import add_calendar, summarize_coupling
 
@@ -37,6 +42,11 @@ SHIFT_METHOD = "trailing"  # amendment of 2026-12-14 in kp_model_plan_v3.json
 MINIMUM_MINUTES = 60  # the coverage rule of kp-g1-v3, reported here, applied by the plan
 WIND_SOURCE = "NASA OMNI HRO 1-min, L1 time (trailing 61-min median bow-shock shift removed)"
 KP_SOURCE = "GFZ definitive Kp (10.5880/Kp.0001)"
+# feature version -> (table schema, table columns, percentile of the peaks or None for maxima)
+VERSIONS = {
+    FEATURE_VERSION_V3: (TRAINING_SCHEMA_V3, TRAINING_COLUMNS_V3, None),
+    FEATURE_VERSION_V4: (TRAINING_SCHEMA_V4, TRAINING_COLUMNS_V4, PERCENTILE_V4),
+}
 
 
 def sha256(path):
@@ -56,7 +66,7 @@ def forecast_period(first_year, last_year):
     return start, end
 
 
-def year_features(spark, cache_dir, year):
+def year_features(spark, cache_dir, year, percentile=None):
     """kp-features-v3 measurement features of the windows inside one UTC year, as pandas.
 
     3-hour windows never cross a year boundary, so the minutes of year Y give the forecast
@@ -64,7 +74,8 @@ def year_features(spark, cache_dir, year):
     the cache becomes null. Returns the frame and the number of minutes passed to Spark.
     """
     a, b = datetime(year, 1, 1, tzinfo=UTC), datetime(year + 1, 1, 1, tzinfo=UTC)
-    return minute_features(spark, epoch_minute(a), load_minutes(cache_dir, a, b, COUPLING_MINUTE_VALUES))
+    return minute_features(spark, epoch_minute(a), load_minutes(cache_dir, a, b, COUPLING_MINUTE_VALUES),
+                           percentile)
 
 
 def minute_features(spark, first_minute, data, percentile=None):
@@ -94,13 +105,13 @@ def minute_features(spark, first_minute, data, percentile=None):
     return found.select(*columns).toPandas(), len(minutes)
 
 
-def measurement_features(spark, cache_dir, first_year, last_year):
+def measurement_features(spark, cache_dir, first_year, last_year, percentile=None):
     """Measurement features of all years as a Spark frame keyed by forecast_time_utc."""
     import pandas as pd
 
     parts, minute_rows = [], 0
     for year in range(first_year, last_year + 1):
-        part, rows = year_features(spark, cache_dir, year)
+        part, rows = year_features(spark, cache_dir, year, percentile)
         parts.append(part)
         minute_rows += rows
         print(f"{year}: {rows} minutes, {len(part)} windows", flush=True)
@@ -128,7 +139,7 @@ def read_labels(kp_dir, start, end):
     return labels, files
 
 
-def assemble(spark, features, labels, start, end):
+def assemble(spark, features, labels, start, end, feature_version=FEATURE_VERSION_V3):
     """The training table as a Spark frame, one row per forecast time in [start, end).
 
     features holds forecast_time_utc and the measurement features of summarize_coupling.
@@ -146,15 +157,15 @@ def assemble(spark, features, labels, start, end):
         .withColumn("input_start_utc", F.col("forecast_time_utc") - interval)
         .withColumn("target_end_utc", F.col("forecast_time_utc") + interval)
         .withColumn("label_g1_plus", (F.col("kp_thirds") >= G1_KP_THIRDS).cast("int"))
-        .withColumn("feature_version", F.lit(FEATURE_VERSION_V3))
+        .withColumn("feature_version", F.lit(feature_version))
         .withColumn("wind_source", F.lit(WIND_SOURCE))
         .withColumn("kp_source", F.lit(KP_SOURCE))
         .withColumn("is_simulated", F.lit(False))
     )
-    return add_calendar(table).select(*TRAINING_COLUMNS_V3)
+    return add_calendar(table).select(*VERSIONS[feature_version][1])
 
 
-def to_pandas(table):
+def to_pandas(table, columns=TRAINING_COLUMNS_V3):
     """Collect the table with times as UTC-aware pandas timestamps, oldest first.
 
     The times are taken as epoch seconds because PySpark returns timestamps in local time.
@@ -164,7 +175,7 @@ def to_pandas(table):
 
     times = ("forecast_time_utc", "input_start_utc", "target_end_utc")
     frame = table.select(
-        *[F.unix_timestamp(name).alias(name) if name in times else name for name in TRAINING_COLUMNS_V3]
+        *[F.unix_timestamp(name).alias(name) if name in times else name for name in columns]
     ).toPandas()
     for name in times:
         frame[name] = pd.to_datetime(frame[name], unit="s", utc=True)
@@ -205,7 +216,8 @@ def check_cache(cache_dir):
     return provenance
 
 
-def build(spark, cache_dir, kp_dir, output, first_year, last_year):
+def build(spark, cache_dir, kp_dir, output, first_year, last_year, feature_version=FEATURE_VERSION_V3):
+    schema, columns, percentile = VERSIONS[feature_version]
     start, end = forecast_period(first_year, last_year)
     cache_provenance = check_cache(cache_dir)
     if output.exists():
@@ -213,18 +225,18 @@ def build(spark, cache_dir, kp_dir, output, first_year, last_year):
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as temp:
         work = Path(temp)
-        features, minute_rows = measurement_features(spark, cache_dir, first_year, last_year)
+        features, minute_rows = measurement_features(spark, cache_dir, first_year, last_year, percentile)
         label_rows, kp_files = read_labels(kp_dir, start, end)
         labels = spark.createDataFrame(label_rows, "forecast_time_utc TIMESTAMP, kp_thirds INT")
-        frame = to_pandas(assemble(spark, features, labels, start, end))
+        frame = to_pandas(assemble(spark, features, labels, start, end, feature_version), columns)
         if frame["forecast_time_utc"].max() >= TEST_START:
             raise AssertionError("A forecast time of the test period reached the table")
         result = work / "result"
         result.mkdir()
         frame.to_parquet(result / "training.parquet", index=False)
         report = {
-            "schema_version": TRAINING_SCHEMA_V3,
-            "feature_version": FEATURE_VERSION_V3,
+            "schema_version": schema,
+            "feature_version": feature_version,
             "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "spark_version": spark.version,
             "forecast_start_utc": start.isoformat(),
@@ -248,7 +260,7 @@ def build(spark, cache_dir, kp_dir, output, first_year, last_year):
             "notes": [
                 "Features are computed by packages/features/src/kp.py, the same code as the live forecast.",
                 "A block without measurements keeps zero counts and null measurement features.",
-                f"The coverage rule of kp-g1-v3 ({MINIMUM_MINUTES} joint minutes for Newell and for pressure, "
+                f"The coverage rule of kp-g1-v3 and kp-g1-v4 ({MINIMUM_MINUTES} joint minutes for Newell and for pressure, "
                 "as amended on 2026-12-14) is not applied here; the quality summary only counts the rows that meet it.",
             ],
         }
@@ -261,13 +273,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cache", type=Path, default=Path("data/processed/omni-1min"))
     parser.add_argument("--kp", type=Path, default=Path("data/raw/kp-gfz"))
-    parser.add_argument("--output", type=Path, default=Path("data/processed/kp-table-v3"))
+    parser.add_argument("--output", type=Path, default=None,
+                        help="default: data/processed/kp-table-v3 or kp-table-v4")
+    parser.add_argument("--feature-version", choices=sorted(VERSIONS), default=FEATURE_VERSION_V3)
     parser.add_argument("--first-year", type=int, default=1998)
     parser.add_argument("--last-year", type=int, default=2025)
     args = parser.parse_args()
+    args.output = args.output or Path(f"data/processed/kp-table-{args.feature_version.removeprefix('kp-features-')}")
     from pyspark.sql import SparkSession
 
-    spark = (SparkSession.builder.appName("Build kp-training-v3 table").master("local[2]")
+    spark = (SparkSession.builder.appName(f"Build {VERSIONS[args.feature_version][0]} table").master("local[2]")
              .config("spark.sql.session.timeZone", "UTC")
              .config("spark.sql.shuffle.partitions", "8")
              .config("spark.driver.memory", "4g")
@@ -276,7 +291,7 @@ def main():
              .getOrCreate())
     try:
         report = build(spark, args.cache.resolve(), args.kp.resolve(), args.output.resolve(),
-                       args.first_year, args.last_year)
+                       args.first_year, args.last_year, args.feature_version)
         print(json.dumps(report["quality"], indent=2))
         print(f"Output: {args.output.resolve()}")
     finally:

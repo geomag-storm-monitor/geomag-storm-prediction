@@ -13,7 +13,7 @@ from pyspark.sql import SparkSession
 
 from ml.training import build_kp_table_v3 as table_v3
 from ml.training.omni_sources import epoch_minute
-from packages.contracts.src.kp import TRAINING_COLUMNS_V3
+from packages.contracts.src.kp import TRAINING_COLUMNS_V3, TRAINING_COLUMNS_V4
 
 DAY = 24 * 60
 
@@ -123,6 +123,53 @@ class TableV3Test(unittest.TestCase):
                 (folder / "provenance.json").write_text(json.dumps(provenance), encoding="utf-8")
                 with self.subTest(provenance=provenance), self.assertRaises(ValueError):
                     table_v3.check_cache(folder)
+
+
+class TableV4Test(unittest.TestCase):
+    """kp-training-v4 from the same minutes, with one speed spike in the complete block."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = (SparkSession.builder.master("local[1]").appName("kp-training-v4 test")
+                     .config("spark.sql.session.timeZone", "UTC").config("spark.ui.enabled", "false")
+                     .getOrCreate())
+        cls.folder = TemporaryDirectory()
+        root = Path(cls.folder.name)
+        (root / "cache").mkdir()
+        (root / "kp").mkdir()
+        write_cache(root / "cache")
+        with np.load(root / "cache" / "omni_1min_2024.npz") as data:
+            values = {name: data[name].copy() for name in data.files}
+        values["speed_km_s"][50] = 1000.0  # one minute of block 00-03
+        np.savez_compressed(root / "cache" / "omni_1min_2024.npz", **values)
+        write_kp(root / "kp")
+        cls.v3 = table_v3.build(cls.spark, root / "cache", root / "kp", root / "v3", 2024, 2024)
+        cls.v4 = table_v3.build(cls.spark, root / "cache", root / "kp", root / "v4", 2024, 2024, "kp-features-v4")
+        cls.frames = {name: pd.read_parquet(root / name / "training.parquet").set_index("forecast_time_utc")
+                      for name in ("v3", "v4")}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.spark.stop()
+        cls.folder.cleanup()
+
+    def test_schema_and_provenance(self):
+        frame = self.frames["v4"].reset_index()
+        self.assertEqual(list(frame.columns), list(TRAINING_COLUMNS_V4))
+        self.assertEqual((self.v4["schema_version"], self.v4["feature_version"]), ("kp-training-v4", "kp-features-v4"))
+        self.assertTrue(frame["feature_version"].eq("kp-features-v4").all())
+        self.assertEqual(self.v4["quality"], self.v3["quality"])  # same blocks, counts and labels
+
+    def test_the_spike_lifts_only_the_maximum(self):
+        t = pd.Timestamp("2024-01-01T03:00Z")
+        v3, v4 = self.frames["v3"].loc[t], self.frames["v4"].loc[t]
+        self.assertEqual(v3["speed_max_km_s"], 1000.0)
+        self.assertEqual(v4["speed_p95_km_s"], 500.0)
+        self.assertAlmostEqual(v4["ey_p95_mv_m"], 2.5)
+        self.assertAlmostEqual(v4["pressure_p95_npa"], 1.6726e-6 * 10 * 500 ** 2)
+        for name in ("newell_mean", "newell_last60_mean", "ey_mean_mv_m", "doy_cos", "ut_cos",
+                     "bz_minutes", "plasma_minutes", "newell_minutes", "pressure_minutes", "kp_thirds"):
+            self.assertEqual(v4[name], v3[name], name)
 
 
 if __name__ == "__main__":

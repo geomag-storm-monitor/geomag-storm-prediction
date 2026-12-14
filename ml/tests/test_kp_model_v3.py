@@ -127,6 +127,71 @@ class RulesTest(unittest.TestCase):
         self.assertEqual((policy["onset_recall"], policy["false_alert_blocks"]), (1.0, 0))
 
 
+class EveryFoldThresholdTest(unittest.TestCase):
+    """The kp-g1-v4 rule: the threshold must meet the acceptance in every fold."""
+
+    PLAN_V4 = json.loads((Path(v3.__file__).with_name("kp_model_plan_v4.json")).read_text(encoding="utf-8"))
+
+    def frame(self):
+        # Fold A: 2012, fold B: 2013 (small_plan). One G1+ episode of 2 blocks per 50 days.
+        plan = {**small_plan(), "alert_policy": self.PLAN_V4["alert_policy"]}
+        times = pd.date_range("2012-01-01", "2014-01-01", freq="3h", inclusive="left", tz="UTC")
+        frame = pd.DataFrame({"epoch": (times - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(seconds=1)})
+        labels = np.zeros(len(frame), dtype=int)
+        labels[np.arange(100, len(frame), 400)] = 1
+        labels[np.arange(101, len(frame), 400)] = 1
+        frame["label_g1_plus"] = labels
+        for column in ("bz_minutes", "plasma_minutes", "newell_minutes", "pressure_minutes"):
+            frame[column] = 180
+        in_b = frame["epoch"].to_numpy() >= pd.Timestamp("2013-01-01", tz="UTC").timestamp()
+        return plan, frame, labels, in_b
+
+    def test_a_threshold_that_fails_one_fold_is_not_chosen(self):
+        plan, frame, labels, in_b = self.frame()
+        p = np.where(labels == 1, 0.9, 0.01)
+        p[np.flatnonzero(labels == 1)[::2]] = 0.7  # onsets
+        p[np.flatnonzero(in_b & (labels == 0))[::20]] = 0.5  # fold B alone: ~12 false alerts per 30 days
+        policy = v3.choose_threshold_in_every_fold(frame, plan, p, np.ones(len(frame), bool))
+        self.assertTrue(policy["meets_acceptance"])
+        self.assertTrue(0.5 < policy["probability_threshold"] <= 0.7)
+        self.assertEqual(policy["folds"]["B"]["false_alert_blocks"], 0)
+        self.assertEqual(policy["onset_recall"], 1.0)
+
+    def test_the_pooled_rule_would_accept_what_one_fold_refuses(self):
+        plan, frame, labels, in_b = self.frame()
+        p = np.where(labels == 1, 0.9, 0.01)
+        p[np.flatnonzero(labels == 1)[::2]] = 0.5  # onsets only reach 0.5
+        p[np.flatnonzero(in_b & (labels == 0))[::20]] = 0.5  # ~12 per 30 days in B, ~6 pooled
+        everything = np.ones(len(frame), bool)
+        pooled = v3.choose_threshold(frame["epoch"].to_numpy(), labels, p, everything,
+                                     v3.validation_days(plan), plan)
+        self.assertTrue(pooled["meets_acceptance"])
+        self.assertLessEqual(pooled["probability_threshold"], 0.5)
+        policy = v3.choose_threshold_in_every_fold(frame, plan, p, everything)
+        self.assertFalse(policy["meets_acceptance"])
+        self.assertGreater(policy["probability_threshold"], 0.5)
+        self.assertLessEqual(policy["folds"]["B"]["false_alert_blocks_per_30_days"], 8)
+
+    def test_the_fallback_keeps_the_false_alert_limit_in_every_fold(self):
+        plan, frame, labels, in_b = self.frame()
+        p = np.full(len(frame), 0.01)  # no skill: no threshold meets the recall criteria
+        p[np.flatnonzero(in_b & (labels == 0))[::20]] = 0.5
+        policy = v3.choose_threshold_in_every_fold(frame, plan, p, np.ones(len(frame), bool))
+        self.assertFalse(policy["meets_acceptance"])
+        self.assertGreater(policy["probability_threshold"], 0.5)  # lowest within 8 per 30 days in B
+        self.assertEqual(set(policy["folds_missing_acceptance"]), {"A", "B"})
+        self.assertTrue(policy["threshold_rule"].startswith("fallback"))
+
+    def test_the_v4_plan_is_accepted_and_needs_v4_inputs(self):
+        v3.check_plan(self.PLAN_V4)
+        wrong = copy.deepcopy(self.PLAN_V4)
+        wrong["inputs"]["ordered_features"] = [*FEATURES_V3, *COUNTS_V3]
+        with self.assertRaises(ValueError):
+            v3.check_plan(wrong)
+        self.assertIn(self.PLAN_V4["version"], v3.THRESHOLD_IN_EVERY_FOLD)
+        self.assertNotIn(PLAN["version"], v3.THRESHOLD_IN_EVERY_FOLD)
+
+
 class RunTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
