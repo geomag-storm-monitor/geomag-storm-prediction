@@ -9,6 +9,7 @@
       "received_at_utc": "2026-12-08T12:03:00Z",
       "source": "SOLAR1",
       "bz_gsm_nt": -0.6,
+      "by_gsm_nt": 1.9,
       "quality": 0,
       "is_simulated": false,
       "run_id": null
@@ -21,6 +22,7 @@
       "received_at_utc": "2026-12-08T12:04:00Z",
       "source": "SOLAR1",
       "bz_gsm_nt": null,
+      "by_gsm_nt": null,
       "quality": 0,
       "is_simulated": false,
       "run_id": null
@@ -33,6 +35,7 @@
       "received_at_utc": "2026-12-08T12:04:00Z",
       "source": "SOLAR1",
       "bz_gsm_nt": -1.1,
+      "by_gsm_nt": null,
       "quality": 0,
       "is_simulated": false,
       "run_id": null

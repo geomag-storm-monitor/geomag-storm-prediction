@@ -6,6 +6,7 @@
   "received_at_utc": "2026-01-01T00:00:05Z",
   "source": "simulator",
   "bz_gsm_nt": -12.0,
+  "by_gsm_nt": 6.0,
   "quality": null,
   "is_simulated": true,
   "run_id": "demo-storm-1"

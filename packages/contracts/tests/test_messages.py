@@ -43,6 +43,8 @@ class MessageContractTest(unittest.TestCase):
             {"measurement_time_utc": "2026-12-07T22:56:00"},  # no UTC marker
             {"bz_gsm_nt": float("nan")},
             {"bz_gsm_nt": 10 ** 400},  # too large for a float
+            {"by_gsm_nt": float("inf")},
+            {"by_gsm_nt": "2.1"},
             {"speed_km_s": 400.0},  # a plasma value in a magnetic field message
             {"is_simulated": True},  # a real source marked as simulated
             {"run_id": "demo-storm-1"},
@@ -50,6 +52,20 @@ class MessageContractTest(unittest.TestCase):
         ):
             with self.subTest(change), self.assertRaises(ValueError):
                 messages.validate_measurement({**example("measurement_mag"), **change})
+
+    def test_messages_written_before_by_was_added_stay_valid(self):
+        old = {key: value for key, value in example("measurement_mag").items() if key != "by_gsm_nt"}
+        messages.validate_measurement(old)
+        messages.validate_measurement({**example("measurement_mag"), "by_gsm_nt": None})
+
+    def test_by_belongs_only_to_magnetic_field_messages(self):
+        with self.assertRaises(ValueError):
+            messages.validate_measurement({**example("measurement_plasma"), "by_gsm_nt": 1.0})
+        with self.assertRaises(ValueError):
+            messages.validate_measurement({**example("measurement_mag"), "bz_gsm_nt": None, "extra": 1})
+        incomplete = {key: value for key, value in example("measurement_mag").items() if key != "bz_gsm_nt"}
+        with self.assertRaises(ValueError):
+            messages.validate_measurement(incomplete)
 
     def test_a_missing_forecast_is_not_a_zero_probability(self):
         missing = example("forecast_insufficient_data")

@@ -15,7 +15,10 @@ BLOCK = timedelta(hours=3)
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 # Measured values carried by each kind of measurement message.
-VALUE_FIELDS = {"mag": ("bz_gsm_nt",), "plasma": ("speed_km_s", "density_cm3")}
+VALUE_FIELDS = {"mag": ("bz_gsm_nt", "by_gsm_nt"), "plasma": ("speed_km_s", "density_cm3")}
+# Value fields added to measurement-v1 later. Producers always send them; a message written
+# before the addition may omit them, and readers treat a missing field as null.
+OPTIONAL_VALUE_FIELDS = frozenset({"by_gsm_nt"})
 MEASUREMENT_FIELDS = (
     "schema_version", "event_id", "kind", "measurement_time_utc", "received_at_utc",
     "source", "quality", "is_simulated", "run_id",
@@ -86,8 +89,10 @@ def validate_measurement(message):
     _require(isinstance(message, dict), "message must be a JSON object")
     kind = message.get("kind")
     _require(isinstance(kind, str) and kind in VALUE_FIELDS, "kind must be 'mag' or 'plasma'")
-    expected = {*MEASUREMENT_FIELDS, *VALUE_FIELDS[kind]}
-    _require(set(message) == expected, f"fields must be exactly {sorted(expected)}")
+    allowed = {*MEASUREMENT_FIELDS, *VALUE_FIELDS[kind]}
+    required = allowed - OPTIONAL_VALUE_FIELDS
+    _require(required <= set(message) <= allowed,
+             f"fields must be {sorted(required)}, optionally with {sorted(allowed - required)}")
     _require(message["schema_version"] == MEASUREMENT_VERSION, "unknown schema_version")
     _time(message, "measurement_time_utc")
     _time(message, "received_at_utc")
@@ -98,7 +103,8 @@ def validate_measurement(message):
     _require(message["quality"] is None or type(message["quality"]) is int,
              "quality must be a whole number or null")
     for field in VALUE_FIELDS[kind]:
-        _require(message[field] is None or _is_number(message[field]), f"{field} must be a number or null")
+        value = message.get(field)
+        _require(value is None or _is_number(value), f"{field} must be a number or null")
     _require(message["event_id"] == measurement_event_id(
         message["source"], kind, message["measurement_time_utc"], message["run_id"]
     ), "event_id does not match the message")

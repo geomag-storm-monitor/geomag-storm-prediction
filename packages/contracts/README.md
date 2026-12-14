@@ -35,11 +35,14 @@ Magnetic field and plasma values have separate messages because their measuremen
 | `received_at_utc` | Time the project first received it |
 | `source` | Spacecraft name from NOAA, or `simulator` |
 | `bz_gsm_nt` | `mag` only: Bz in GSM coordinates, nT |
+| `by_gsm_nt` | `mag` only: By in GSM coordinates, nT; added later, see below |
 | `speed_km_s` | `plasma` only: proton speed, km/s |
 | `density_cm3` | `plasma` only: proton density, cm⁻³ |
 | `quality` | NOAA `overall_quality` unchanged; `null` for simulated data |
 | `is_simulated` | `true` only for simulator data |
 | `run_id` | Simulation run identifier; `null` for real data |
+
+`by_gsm_nt` was added to `measurement-v1` for the coupling features of `kp-g1-v3` (#44) without a new schema version, because the change only adds an optional value. Producers always send it, as `null` when the value is missing. A `mag` message written before the addition has no `by_gsm_nt` field; it is still valid, and consumers read the missing field as `null`. Every other field stays required.
 
 ## Forecast (`forecast-v1`)
 
@@ -62,7 +65,7 @@ Magnetic field and plasma values have separate messages because their measuremen
 
 - Ingestion reads NOAA SWPC [magnetometer](https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json) and [wind](https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json) files and publishes only records with `active: true`. Several spacecraft can report the same minute.
 - The files repeat recent history on every download. Publish the first received version of an `event_id` and skip later ones, so `received_at_utc` stays the first receipt time.
-- NOAA fields map as follows: `bz_gsm` to `bz_gsm_nt`, `proton_speed` to `speed_km_s`, `proton_density` to `density_cm3`.
+- NOAA fields map as follows: `bz_gsm` to `bz_gsm_nt`, `by_gsm` to `by_gsm_nt`, `proton_speed` to `speed_km_s`, `proton_density` to `density_cm3`.
 
 ## Consumer rules
 
