@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS forecasts (
     above_threshold     boolean,
     model_version       text NOT NULL,
     feature_version     text NOT NULL,
-    features            jsonb NOT NULL,  -- the 10 model inputs, as in the message
+    features            jsonb NOT NULL,  -- the model inputs of feature_version, as in the message
     sources             text[] NOT NULL,
     is_simulated        boolean NOT NULL,
     run_id              text,

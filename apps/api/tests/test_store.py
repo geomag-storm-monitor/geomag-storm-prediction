@@ -90,7 +90,7 @@ class ForecastDatabaseTest(DatabaseTestCase):
         columns = ("status", "probability_g1_plus", "threshold", "above_threshold",
                    "features", "sources", "is_simulated", "run_id")
         names = ("forecast", "forecast_above_threshold", "forecast_insufficient_data",
-                 "forecast_simulated")
+                 "forecast_simulated", "forecast_kp_g1_v3")
         for name in names:
             self.assertTrue(store.save_forecast(self.connection, example(name)))
         stored = {row[0]: row[1:] for row in self.rows("event_id, " + ", ".join(columns))}

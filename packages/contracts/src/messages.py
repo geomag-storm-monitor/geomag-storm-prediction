@@ -24,7 +24,10 @@ MEASUREMENT_FIELDS = (
     "source", "quality", "is_simulated", "run_id",
 )
 
-# Model features. Counts are whole minutes with the given upper limit; other values may be null.
+# Model features of a forecast, per feature_version. Counts are whole minutes with the given
+# upper limit; other values may be null. kp-features-v2 belongs to kp-g1-v1; its names stay
+# FEATURE_COUNTS and FEATURE_VALUES. kp-features-v3 belongs to kp-g1-v3 (#44): the 8 model
+# features and the minute counts behind its coverage rule (packages/contracts/src/kp.py).
 FEATURE_COUNTS = {
     "bz_minutes": 180, "speed_minutes": 180, "density_minutes": 180,
     "bz_negative_minutes": 180, "bz_recent_60_minutes": 60,
@@ -32,6 +35,15 @@ FEATURE_COUNTS = {
 FEATURE_VALUES = (
     "bz_gsm_mean_nt", "speed_mean_km_s", "density_mean_cm3", "bz_min_nt", "bz_recent_60_mean_nt",
 )
+FEATURE_COUNTS_V3 = {"bz_minutes": 180, "plasma_minutes": 180, "newell_minutes": 180, "pressure_minutes": 180}
+FEATURE_VALUES_V3 = (
+    "newell_mean", "newell_last60_mean", "pressure_max_npa", "doy_cos",
+    "speed_max_km_s", "ey_max_mv_m", "ut_cos", "ey_mean_mv_m",
+)
+FORECAST_FEATURES = {
+    "kp-features-v2": (FEATURE_COUNTS, FEATURE_VALUES),
+    "kp-features-v3": (FEATURE_COUNTS_V3, FEATURE_VALUES_V3),
+}
 FORECAST_FIELDS = (
     "schema_version", "event_id", "forecast_time_utc", "target_end_utc", "issued_at_utc",
     "status", "probability_g1_plus", "threshold", "above_threshold", "model_version",
@@ -136,13 +148,16 @@ def validate_forecast(message):
         _require(probability is None and message["above_threshold"] is None,
                  "without a forecast, probability and above_threshold must be null")
 
+    _require(message["feature_version"] in FORECAST_FEATURES,
+             f"feature_version must be one of {sorted(FORECAST_FEATURES)}")
+    counts, values = FORECAST_FEATURES[message["feature_version"]]
     features = message["features"]
-    _require(isinstance(features, dict) and set(features) == {*FEATURE_COUNTS, *FEATURE_VALUES},
-             "features must hold exactly the 10 model features")
-    for field, limit in FEATURE_COUNTS.items():
+    _require(isinstance(features, dict) and set(features) == {*counts, *values},
+             f"features must hold exactly the fields of {message['feature_version']}")
+    for field, limit in counts.items():
         _require(type(features[field]) is int and 0 <= features[field] <= limit,
                  f"{field} must be a whole number from 0 to {limit}")
-    for field in FEATURE_VALUES:
+    for field in values:
         _require(features[field] is None or _is_number(features[field]), f"{field} must be a number or null")
 
     sources = message["sources"]

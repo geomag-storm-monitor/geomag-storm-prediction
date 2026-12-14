@@ -21,7 +21,7 @@ class MessageContractTest(unittest.TestCase):
             with self.subTest(name):
                 messages.validate_measurement(example(name))
         for name in ("forecast", "forecast_above_threshold", "forecast_simulated",
-                     "forecast_insufficient_data"):
+                     "forecast_insufficient_data", "forecast_kp_g1_v3"):
             with self.subTest(name):
                 messages.validate_forecast(example(name))
 
@@ -37,6 +37,25 @@ class MessageContractTest(unittest.TestCase):
         training = {field for pair in kp.MINUTE_VALUES.values() for field in pair} | set(kp.BZ_FEATURES)
         self.assertEqual({*messages.FEATURE_COUNTS, *messages.FEATURE_VALUES}, training)
         self.assertEqual(messages.BLOCK, kp.BLOCK)
+        counts, values = messages.FORECAST_FEATURES[kp.FEATURE_VERSION_V3]
+        self.assertEqual(tuple(values), kp.FEATURES_V3)
+        self.assertEqual(set(counts), {*kp.COUNTS_V3, *kp.JOINT_COUNTS_V3})
+        self.assertEqual(set(messages.FORECAST_FEATURES), {kp.MODEL_FEATURE_VERSION, kp.FEATURE_VERSION_V3})
+
+    def test_features_follow_the_feature_version(self):
+        v3 = example("forecast_kp_g1_v3")
+        for change in (
+            {"feature_version": "kp-features-v2"},  # v3 fields under the old version
+            {"feature_version": "kp-features-v9"},
+            {"features": {**v3["features"], "bz_gsm_mean_nt": 1.0}},
+            {"features": {**v3["features"], "newell_minutes": 181}},
+            {"features": {**v3["features"], "pressure_minutes": 60.0}},
+        ):
+            with self.subTest(change), self.assertRaises(ValueError):
+                messages.validate_forecast({**v3, **change})
+        with self.assertRaises(ValueError):
+            messages.validate_forecast({**example("forecast"), "feature_version": "kp-features-v3"})
+        messages.validate_forecast({**v3, "features": {**v3["features"], "newell_mean": None}})
 
     def test_invalid_measurements_are_rejected(self):
         for change in (
