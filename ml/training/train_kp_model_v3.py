@@ -21,6 +21,7 @@ import argparse
 import hashlib
 import json
 import time
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -28,6 +29,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from ml.evaluation.kp_metrics import alert_metrics, meets_acceptance, probability_metrics
+from ml.training.spark_runtime import FIT_JOB_GROUP, read_fit_events
 from packages.contracts.src.kp import (
     COUNTS_V3, COUNTS_V4, FEATURE_VERSION_V3, FEATURE_VERSION_V4, FEATURES_V3, FEATURES_V4, JOINT_COUNTS_V3,
     TRAINING_SCHEMA_V3, TRAINING_SCHEMA_V4,
@@ -161,6 +163,17 @@ def spark_rows(spark, frame, plan):
         "epoch", F.col(LABEL).cast("double").alias(LABEL), *features)
 
 
+def fit_candidate(spark, candidate, frame, plan):
+    """Tag fit jobs separately from prediction and saving in Spark's event log."""
+    context = spark.sparkContext
+    context.setJobGroup(FIT_JOB_GROUP, "Fit Kp classifier")
+    try:
+        return pipeline(candidate, plan).fit(spark_rows(spark, frame, plan))
+    finally:
+        for key in ("spark.jobGroup.id", "spark.job.description", "spark.job.interruptOnCancel"):
+            context.setLocalProperty(key, None)
+
+
 def predict(spark, model, frame, plan):
     """Probability of G1+ for each row of frame, in its order."""
     from pyspark.ml.functions import vector_to_array
@@ -184,7 +197,7 @@ def compare(spark, frame, plan):
         p = np.full(len(frame), np.nan)
         fold_scores = []
         for fold, train, validation in folds:
-            model = pipeline(candidate, plan).fit(spark_rows(spark, frame[train], plan))
+            model = fit_candidate(spark, candidate, frame[train], plan)
             rows = validation & eligible
             p[rows] = predict(spark, model, frame[rows], plan)
             labels = frame[LABEL].to_numpy()[rows]
@@ -356,7 +369,7 @@ def run(spark, plan_path, table_dir, output, validation_report=None):
         return report
 
     training = covered(frame, plan)
-    model = pipeline(comparison[chosen], plan).fit(spark_rows(spark, frame[training], plan))
+    model = fit_candidate(spark, comparison[chosen], frame[training], plan)
     report["final_training"] = {
         "rows": int(training.sum()), "g1_plus_rows": int(frame[LABEL].to_numpy()[training].sum()),
         "first_forecast_utc": frame["forecast_time_utc"][training].min().isoformat(),
@@ -371,6 +384,59 @@ def run(spark, plan_path, table_dir, output, validation_report=None):
     return report
 
 
+def execute(args):
+    from pyspark.sql import SparkSession
+
+    builder = (SparkSession.builder.appName("Train Kp classifier").master(args.master)
+               .config("spark.sql.session.timeZone", "UTC")
+               .config("spark.sql.shuffle.partitions", "4")
+               .config("spark.sql.execution.arrow.pyspark.enabled", "true")
+               .config("spark.ui.enabled", "false"))
+    if args.master.startswith("local"):
+        builder.config("spark.driver.memory", "4g")
+
+    events = TemporaryDirectory(prefix="kp-spark-events-") if args.runtime_report else nullcontext()
+    with events as directory:
+        if directory:
+            builder = (builder.config("spark.eventLog.enabled", "true")
+                       .config("spark.eventLog.dir", Path(directory).as_uri())
+                       .config("spark.eventLog.compress", "false")
+                       .config("spark.eventLog.rolling.enabled", "false"))
+        start = time.perf_counter()
+        spark = builder.getOrCreate()
+        try:
+            report = run(spark, args.plan.resolve(), args.table.resolve(), args.output.resolve(),
+                         args.validation_report.resolve() if args.validation_report else None)
+            if directory:
+                context = spark.sparkContext
+                config = context.getConf()
+                runtime = {
+                    "application_id": context.applicationId,
+                    "master": context.master,
+                    "spark_version": spark.version,
+                    "default_parallelism": context.defaultParallelism,
+                    "sql_shuffle_partitions": int(spark.conf.get("spark.sql.shuffle.partitions")),
+                    "executor_cores": config.get("spark.executor.cores"),
+                    "executor_memory": config.get("spark.executor.memory"),
+                }
+        finally:
+            spark.stop()
+        if directory:
+            runtime["elapsed_seconds"] = round(time.perf_counter() - start, 2)
+            runtime.update(read_fit_events(Path(directory) / runtime["application_id"]))
+            active = sum(executor != "driver" and info["successful_fit_tasks"] > 0
+                         for executor, info in runtime["executors"].items())
+            runtime["remote_executors_with_successful_fit_tasks"] = active
+            args.runtime_report.parent.mkdir(parents=True, exist_ok=True)
+            with args.runtime_report.open("x", encoding="utf-8") as stream:
+                json.dump(runtime, stream, indent=2, allow_nan=False)
+                stream.write("\n")
+            if active < args.min_fit_executors:
+                raise RuntimeError(f"Only {active} remote executors ran fit tasks; "
+                                   f"expected at least {args.min_fit_executors}. See {args.runtime_report}.")
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--plan", type=Path, default=Path(__file__).with_name("kp_model_plan_v3.json"))
@@ -379,24 +445,20 @@ def main():
     destination.add_argument("--output", type=Path, default=Path("models/kp-g1-v3"))
     destination.add_argument("--validation-report", type=Path, metavar="PATH",
                              help="Write steps 1-3 to JSON without fitting and saving the final model.")
+    parser.add_argument("--master", default="local[4]", help="Spark master URL or local mode")
+    parser.add_argument("--runtime-report", type=Path, help="Record Spark executor and fit task activity")
+    parser.add_argument("--min-fit-executors", type=int, default=0,
+                        help="Require this many remote executors to complete fit tasks")
     args = parser.parse_args()
-    from pyspark.sql import SparkSession
-
-    spark = (SparkSession.builder.appName("Train kp-g1-v3").master("local[4]")
-             .config("spark.sql.session.timeZone", "UTC")
-             .config("spark.sql.shuffle.partitions", "4")
-             .config("spark.driver.memory", "4g")
-             .config("spark.sql.execution.arrow.pyspark.enabled", "true")
-             .config("spark.ui.enabled", "false")
-             .getOrCreate())
-    try:
-        report = run(spark, args.plan.resolve(), args.table.resolve(), args.output.resolve(),
-                     args.validation_report.resolve() if args.validation_report else None)
-        print(json.dumps({"candidate": report["candidate"]["name"],
-                          "validation_policy_metrics": report["validation_policy_metrics"],
-                          "pooled": report["validation"]["pooled"]}, indent=2, default=str))
-    finally:
-        spark.stop()
+    if args.min_fit_executors < 0 or (args.min_fit_executors and not args.runtime_report):
+        parser.error("--min-fit-executors must be nonnegative and requires --runtime-report when set")
+    if args.runtime_report and (args.runtime_report.exists() or
+            (args.validation_report and args.runtime_report.resolve() == args.validation_report.resolve())):
+        parser.error("--runtime-report must name a new file separate from --validation-report")
+    report = execute(args)
+    print(json.dumps({"candidate": report["candidate"]["name"],
+                      "validation_policy_metrics": report["validation_policy_metrics"],
+                      "pooled": report["validation"]["pooled"]}, indent=2, default=str))
 
 
 if __name__ == "__main__":
