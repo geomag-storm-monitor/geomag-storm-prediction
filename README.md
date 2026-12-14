@@ -5,11 +5,11 @@ A project for analyzing solar wind data and forecasting geomagnetic disturbances
 - `apps/` — NOAA ingestion, simulator, streaming, API, and dashboard.
 - `ml/` — data exploration, model training, and evaluation.
 - `packages/` — shared features and data contracts.
-- `data/`, `docs/`, `infrastructure/`, `scripts/`, `tests/` — sample data, documentation, environment configuration, and tests.
+- `data/`, `docs/`, `infrastructure/` — sample data, documentation, and environment configuration. Tests live next to the code they check (`apps/*/tests`, `ml/tests`, `packages/*/tests`).
 
 The planned stack includes Python, PySpark, Spark MLlib, Kafka, Parquet, FastAPI, PostgreSQL, React, TypeScript, and Docker Compose. Integration details and versions remain to be determined.
 
-The planned classifier estimates the probability of G1+ for the upcoming three-hour UTC block using definitive GFZ Kp labels. The historical Spark job builds the first training table from NOAA DSCOVR measurements and GFZ labels. [Data sources and local run instructions](docs/data/kp-data-sources.md)
+The classifier `kp-g1-v4` estimates the probability of G1+ (definitive GFZ Kp ≥ 5−) for the upcoming three-hour UTC block from the solar wind of the preceding three hours. The historical Spark flow builds its training table from NASA OMNI 1-min data and GFZ Kp of 1998–2025 and trains it with Spark MLlib. [Model and results](docs/data/kp-classifier-v4.md) · [Target and label sources](docs/data/kp-data-sources.md)
 
 The [Big Data project requirements](docs/wymagania-projektu.md) map the research hypotheses, development tools, Spark cluster training, and streaming demonstration to the deliverables for assessment.
 
@@ -17,7 +17,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned components, data flow, an
 
 ## Run
 
-With Docker Desktop started, run the historical ML flow and open Jupyter from the repository root. [Details and options](infrastructure/docker/README.md)
+Put the NASA OMNI 1-min and GFZ Kp files of 1998–2025 listed in [data/README.md](data/README.md) in `data/raw/`. With Docker Desktop started, run the historical ML flow and open Jupyter from the repository root. [Details and options](infrastructure/docker/README.md)
 
 ```powershell
 docker compose -f infrastructure/compose/compose.ml.yaml up --build
