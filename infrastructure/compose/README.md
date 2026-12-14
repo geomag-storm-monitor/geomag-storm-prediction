@@ -60,7 +60,7 @@ To start only the broker, add `kafka` after `up -d --wait`.
 
 ## Simulator
 
-The `simulator` service publishes one [simulated scenario](../../apps/simulator/README.md) and exits, so `up` does not start it. Run it with the scenario name (`quiet`, `storm`, or `gap`); the first run builds its image. It needs the services above and, for the forecast, the model.
+The `simulator` service publishes one [simulated scenario](../../apps/simulator/README.md) and exits, so `up` does not start it, and `up --build` does not rebuild it: after changing the simulator, run `docker compose -f infrastructure/compose/compose.yaml build simulator`. Run it with the scenario name (`quiet`, `storm`, or `gap`); the first run builds its image. It needs the services above and, for the forecast, the model.
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml run --rm simulator storm
