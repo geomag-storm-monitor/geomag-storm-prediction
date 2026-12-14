@@ -5,7 +5,7 @@ from pyspark.sql import functions as F
 import math
 
 from packages.contracts.src.kp import (
-    BLOCK_HOURS, COUNTS_V3, COUPLING_MINUTE_VALUES, FEATURES_V3, MINUTE_VALUES,
+    BLOCK_HOURS, COUNTS_V3, COUPLING_MINUTE_VALUES, FEATURES_V3, JOINT_COUNTS_V3, MINUTE_VALUES,
 )
 
 
@@ -97,6 +97,8 @@ def summarize_coupling(measurements):
         F.avg("ey").alias("ey_mean_mv_m"),
         F.count("bz_gsm_nt").alias("bz_minutes"),
         F.count("speed_km_s").alias("plasma_minutes"),
+        F.count("newell").alias("newell_minutes"),
+        F.count("pressure").alias("pressure_minutes"),
     ).select(F.col("block.end").alias("forecast_time_utc"), "*").drop("block")
 
 
@@ -114,5 +116,5 @@ def add_calendar(frame, column="forecast_time_utc"):
 def features_v3(measurements):
     """kp-features-v3 of every window with data: forecast_time_utc, the 8 features, counts."""
     return add_calendar(summarize_coupling(measurements)).select(
-        "forecast_time_utc", *FEATURES_V3, *COUNTS_V3
+        "forecast_time_utc", *FEATURES_V3, *COUNTS_V3, *JOINT_COUNTS_V3
     )

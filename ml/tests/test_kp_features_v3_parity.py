@@ -13,7 +13,7 @@ import numpy as np
 from pyspark.sql import SparkSession, functions as F
 
 from ml.evaluation import kp_feature_pool as pool
-from packages.contracts.src.kp import COUNTS_V3, FEATURES_V3
+from packages.contracts.src.kp import COUNTS_V3, FEATURES_V3, JOINT_COUNTS_V3
 from packages.features.src.kp import features_v3
 
 FIRST = datetime(2025, 12, 31, 18, tzinfo=timezone.utc)  # crosses a year and a day
@@ -51,6 +51,9 @@ def numpy_features(m, times):
     found.update(pool.index_features(times, {}, 0, np.full(1, np.nan), np.full(1, np.nan)))
     found["bz_minutes"] = np.round(found["bz_fraction"] * MINUTES)
     found["plasma_minutes"] = np.round(found["plasma_fraction"] * MINUTES)
+    ok = {name: np.isfinite(arrays[name]) for name in ("bz_gsm_nt", "by_gsm_nt", "speed_km_s", "density_cm3")}
+    found["newell_minutes"] = (ok["bz_gsm_nt"] & ok["by_gsm_nt"] & ok["speed_km_s"]).sum(axis=1)
+    found["pressure_minutes"] = (ok["density_cm3"] & ok["speed_km_s"]).sum(axis=1)
     return found
 
 
@@ -97,7 +100,7 @@ class ParityTest(unittest.TestCase):
                 if row is None:  # Spark has no row for a window without measurements
                     self.assertEqual((expected["bz_minutes"][block], expected["plasma_minutes"][block]), (0, 0))
                     continue
-                for name in COUNTS_V3:
+                for name in (*COUNTS_V3, *JOINT_COUNTS_V3):
                     self.assertEqual(row[name], int(expected[name][block]), name)
                 for name in FEATURES_V3:
                     want, got = float(expected[name][block]), row[name]

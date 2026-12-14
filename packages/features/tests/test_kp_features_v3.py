@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from pyspark.sql import SparkSession, functions as F
 
-from packages.contracts.src.kp import COUNTS_V3, FEATURES_V3
+from packages.contracts.src.kp import COUNTS_V3, FEATURES_V3, JOINT_COUNTS_V3
 from packages.features.src.kp import add_calendar, features_v3
 
 T = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)  # a forecast time on the 3-hour grid
@@ -45,7 +45,7 @@ class FeaturesV3Test(unittest.TestCase):
 
     def test_columns_follow_the_contract_order(self):
         result = features_v3(self.spark.createDataFrame([mag(5, 1.0)], SCHEMA))
-        self.assertEqual(result.columns, ["forecast_time_utc", *FEATURES_V3, *COUNTS_V3])
+        self.assertEqual(result.columns, ["forecast_time_utc", *FEATURES_V3, *COUNTS_V3, *JOINT_COUNTS_V3])
 
     def test_values_of_one_minute(self):
         # Bz -5 nT, By 0: theta = pi, so sin(theta / 2) = 1 and BT = 5 nT.
@@ -57,6 +57,7 @@ class FeaturesV3Test(unittest.TestCase):
         self.assertAlmostEqual(block["pressure_max_npa"], 1.6726e-6 * 10 * 500 ** 2)
         self.assertEqual(block["speed_max_km_s"], 500.0)
         self.assertEqual((block["bz_minutes"], block["plasma_minutes"]), (1, 1))
+        self.assertEqual((block["newell_minutes"], block["pressure_minutes"]), (1, 1))
 
     def test_northward_field_gives_no_ey(self):
         block = self.blocks([mag(10, 4.0, 3.0), plasma(10, 400.0)])[KEY]
@@ -84,6 +85,8 @@ class FeaturesV3Test(unittest.TestCase):
                 plasma(20, 400.0), plasma(10, 450.0, None)]
         block = self.blocks(rows)[KEY]
         self.assertEqual((block["bz_minutes"], block["plasma_minutes"]), (2, 2))
+        # Joint minutes: none with Bz, By and speed; one (20) with density and speed.
+        self.assertEqual((block["newell_minutes"], block["pressure_minutes"]), (0, 1))
         # Ey only at minute 20 (Bz and speed); minute 30 has no plasma, minute 10 no Bz.
         self.assertAlmostEqual(block["ey_mean_mv_m"], 2.0)
         # Newell needs By, missing at minute 20: no minute has all inputs.
