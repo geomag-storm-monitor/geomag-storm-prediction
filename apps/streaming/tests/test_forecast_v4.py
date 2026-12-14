@@ -78,7 +78,7 @@ class ForecastV4Test(unittest.TestCase):
         row = features.drop("forecast_time_utc").first().asDict()
         return {name: (None if isinstance(v, float) and math.isnan(v) else v) for name, v in row.items()}
 
-    def test_load_model_accepts_v4(self):
+    def test_load_model_accepts_v4_and_refuses_v2(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.model.write().save((root / "pipeline").as_uri())
@@ -87,6 +87,10 @@ class ForecastV4Test(unittest.TestCase):
             self.assertEqual(selection["feature_version"], "kp-features-v4")
             bad = {**self.selection, "coverage_rule": {"minimum_speed_minutes": 60}}
             (root / "selection.json").write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                forecast.load_model(root)
+            old = {**self.selection, "feature_version": "kp-features-v2"}  # kp-g1-v1, removed in #50
+            (root / "selection.json").write_text(json.dumps(old), encoding="utf-8")
             with self.assertRaises(ValueError):
                 forecast.load_model(root)
 
@@ -128,6 +132,20 @@ class ForecastV4Test(unittest.TestCase):
         self.assertEqual((result["model_version"], result["feature_version"]), ("test-model-v4", "kp-features-v4"))
         self.assertEqual(set(result["features"]), {*messages.FEATURE_COUNTS_V3, *messages.FEATURE_VALUES_V4})
         self.assertIs(result["above_threshold"], result["probability_g1_plus"] >= 0.14)
+        self.assertEqual(result["event_id"], "test-model-v4:2026-12-08T12:00:00Z:live")
+        self.assertEqual(result["target_end_utc"], "2026-12-08T15:00:00Z")
+        self.assertEqual(result["sources"], ["SOLAR1"])
+
+    def test_only_accepted_quality_enters_the_features(self):
+        self.assertEqual(self.features([mag(5, quality=1), mag(6, quality=None)])["bz_minutes"], 0)
+        self.assertEqual(self.features([mag(5, run_id="demo")], "demo")["bz_minutes"], 1)
+
+    def test_a_start_between_blocks_is_rejected(self):
+        frame = forecast.measurement_frame(self.spark, full_block())
+        start = START + timedelta(hours=1)
+        with self.assertRaises(ValueError):
+            forecast.forecast_message(self.spark, self.model, self.selection, frame, start,
+                                      start + timedelta(seconds=30))
 
     def test_bz_without_by_is_not_enough(self):
         batch = [m for k in range(1, 181) for m in (mag(k, by=None), plasma(k))]
@@ -141,6 +159,7 @@ class ForecastV4Test(unittest.TestCase):
         self.assertEqual(short["status"], "insufficient_data")
 
     def test_no_data_keeps_the_calendar_of_the_block(self):
+        self.assertEqual(self.forecast([])["sources"], [])
         result = self.forecast([], "demo")
         features = result["features"]
         self.assertEqual(result["status"], "insufficient_data")

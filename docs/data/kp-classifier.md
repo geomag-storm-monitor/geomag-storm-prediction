@@ -1,6 +1,8 @@
 # Klasyfikator G1+ w Spark MLlib
 
-Nowy model `kp-g1-v3` uczony na NASA OMNI 1998–2025 i jego test na 2026 roku opisuje [kp-classifier-v3.md](kp-classifier-v3.md). Ten dokument dotyczy `kp-g1-v1` i eksperymentu `kp-g1-v2`.
+> **Historia.** Ten dokument opisuje `kp-g1-v1` na danych NOAA DSCOVR (tabela `kp-training-v1`, cechy `kp-features-v2`). Kod tego przepływu usunięto w #50; jest w commicie `9767d3e`, a polecenia poniżej działają tylko w tej wersji. Aktualny model `kp-g1-v4` opisuje [kp-classifier-v4.md](kp-classifier-v4.md).
+
+Model `kp-g1-v3` uczony na NASA OMNI 1998–2025 i jego test na 2026 roku opisuje [kp-classifier-v3.md](kp-classifier-v3.md). Ten dokument dotyczy `kp-g1-v1` i eksperymentu `kp-g1-v2`.
 
 Model zwraca prawdopodobieństwo, że ostateczny Kp GFZ osiągnie co najmniej 14 trzecich w nadchodzącym trzygodzinnym bloku UTC. Dane historyczne korzystają z czasu pomiaru DSCOVR. Weryfikacja dostępności przy odbiorze i porównanie wsadu ze strumieniem należą do integracji aplikacji. [Dane i podział chronologiczny](kp-evaluation-data.md)
 
@@ -56,13 +58,13 @@ Model przekroczył ustalony limit 8 fałszywych bloków alarmowych na 30 dni. `k
 
 Zapisane prognozy zweryfikowano względem progu, statusu braków oraz zliczeń bloków i epizodów. Lokalny wykres precyzji i czułości oraz kalibracji zapisano jako `data/processed/kp-model-v1-test/kp_model_diagnostics.png`.
 
-[Notatnik demonstracyjny](../../ml/notebooks/kp_model_evaluation.ipynb) odczytuje zapisane wyniki wyboru i testu. Pokazuje porównanie kandydatów, kryteria alarmu, macierz pomyłek z osobną kolumną dla bloków bez prognozy oraz wykresy precyzja–czułość i kalibracji.
+[Notatnik demonstracyjny](https://github.com/geomag-storm-monitor/geomag-storm-prediction/blob/9767d3ed02824da405779794c0ca9d653e24a48b/ml/notebooks/kp_model_evaluation.ipynb) odczytuje zapisane wyniki wyboru i testu. Pokazuje porównanie kandydatów, kryteria alarmu, macierz pomyłek z osobną kolumną dla bloków bez prognozy oraz wykresy precyzja–czułość i kalibracji.
 
-[Notatnik analizy jakości](../../ml/notebooks/kp_model_analysis.ipynb) pokazuje wyniki testu w kolejnych miesiącach, częstość G1+ w kolejnych latach, zapisane wyniki dodatkowych eksperymentów i przyczyny słabszych wyników. Poza wynikami wyboru i testu odczytuje `audit.json` oraz `training.parquet`.
+[Notatnik analizy jakości](https://github.com/geomag-storm-monitor/geomag-storm-prediction/blob/9767d3ed02824da405779794c0ca9d653e24a48b/ml/notebooks/kp_model_analysis.ipynb) pokazuje wyniki testu w kolejnych miesiącach, częstość G1+ w kolejnych latach, zapisane wyniki dodatkowych eksperymentów i przyczyny słabszych wyników. Poza wynikami wyboru i testu odczytuje `audit.json` oraz `training.parquet`.
 
 ## Eksperyment walidacyjny `kp-g1-v2`
 
-Plan [kp_model_plan_v2.json](../../ml/training/kp_model_plan_v2.json) dodaje GBT z pełnym zestawem cech, maksymalną głębokością 4 i 48 iteracjami. Porównanie korzysta z tych samych dwóch prób walidacyjnych z lat 2023 i 2024 oraz tej samej reguły wyboru według AP co eksperyment `v1`. Rok 2025 wykorzystano wcześniej do testu `v1`. Oznaczenie `v2` identyfikuje plan eksperymentu.
+Plan [kp_model_plan_v2.json](https://github.com/geomag-storm-monitor/geomag-storm-prediction/blob/9767d3ed02824da405779794c0ca9d653e24a48b/ml/training/kp_model_plan_v2.json) dodaje GBT z pełnym zestawem cech, maksymalną głębokością 4 i 48 iteracjami. Porównanie korzysta z tych samych dwóch prób walidacyjnych z lat 2023 i 2024 oraz tej samej reguły wyboru według AP co eksperyment `v1`. Rok 2025 wykorzystano wcześniej do testu `v1`. Oznaczenie `v2` identyfikuje plan eksperymentu.
 
 ```sh
 python -m ml.training.train_kp_model --plan ml/training/kp_model_plan_v2.json --validation-report data/processed/kp-model-v2-validation/comparison.json
@@ -70,7 +72,7 @@ python -m ml.training.train_kp_model --plan ml/training/kp_model_plan_v2.json --
 
 Tryb `--validation-report` zapisuje AP obu prób, średnie AP każdego kandydata i wybór według reguły walidacyjnej. Kończy działanie po zapisaniu raportu, przed dopasowaniem końcowego modelu i doborem progu alarmu.
 
-[Notatnik walidacji](../../ml/notebooks/kp_model_validation.ipynb) odczytuje `comparison.json` i pokazuje ranking kandydatów oraz wyniki obu prób. Po zainstalowaniu zależności z `ml/notebooks/requirements-kp-eda.txt` otwórz go poleceniem `jupyter notebook ml/notebooks/kp_model_validation.ipynb` uruchomionym z katalogu głównego repozytorium.
+[Notatnik walidacji](https://github.com/geomag-storm-monitor/geomag-storm-prediction/blob/9767d3ed02824da405779794c0ca9d653e24a48b/ml/notebooks/kp_model_validation.ipynb) odczytuje `comparison.json` i pokazuje ranking kandydatów oraz wyniki obu prób. Po zainstalowaniu zależności z `ml/notebooks/requirements-kp-eda.txt` otwórz go poleceniem `jupyter notebook ml/notebooks/kp_model_validation.ipynb` uruchomionym z katalogu głównego repozytorium.
 
 W lokalnym porównaniu 13 konfiguracji (Spark 4.0.5, `local[2]`) GBT 4/48 poprawił wynik względem GBT 3/24 w obu próbach. Wybrana pozostała regresja logistyczna. Na Windowsie do tego uruchomienia pliki Parquet wczytano przez PyArrow i przekazano do Sparka z czasami UTC.
 
@@ -82,13 +84,13 @@ W lokalnym porównaniu 13 konfiguracji (Spark 4.0.5, `local[2]`) GBT 4/48 popraw
 
 ## Porównanie zestawów cech
 
-Skrypt [compare_kp_features.py](../../ml/evaluation/compare_kp_features.py) porównuje zestawy cech z Bz, prędkością, gęstością i v·Bs na tych samych dwóch próbach walidacyjnych. Nie czyta testu z 2025 r. i nie zmienia zapisanego modelu. Wynik zapisuje w `data/processed/kp-feature-comparison/comparison.json`.
+Skrypt [compare_kp_features.py](https://github.com/geomag-storm-monitor/geomag-storm-prediction/blob/9767d3ed02824da405779794c0ca9d653e24a48b/ml/evaluation/compare_kp_features.py) porównuje zestawy cech z Bz, prędkością, gęstością i v·Bs na tych samych dwóch próbach walidacyjnych. Nie czyta testu z 2025 r. i nie zmienia zapisanego modelu. Wynik zapisuje w `data/processed/kp-feature-comparison/comparison.json`.
 
 ```sh
 python -m ml.evaluation.compare_kp_features
 ```
 
-Tabelę wyników i decyzję o pozostawieniu `kp-g1-v1` opisuje sekcja 3.5 [notatnika analizy](../../ml/notebooks/kp_model_analysis.ipynb).
+Tabelę wyników i decyzję o pozostawieniu `kp-g1-v1` opisuje sekcja 3.5 [notatnika analizy](https://github.com/geomag-storm-monitor/geomag-storm-prediction/blob/9767d3ed02824da405779794c0ca9d653e24a48b/ml/notebooks/kp_model_analysis.ipynb).
 
 Przy obliczaniu przedziału 95% różnicy AP pomijane jest całe losowanie, jeśli choć w jednej z prób walidacyjnych wylosowane bloki nie zawierają G1+. Raport JSON podaje liczbę zaplanowanych losowań w `bootstrap_draws` i liczbę wykorzystanych w `bootstrap_draws_used` dla każdego wyniku. Jeśli nie ma żadnego poprawnego losowania, `difference_interval_95` ma wartość `null` (`n/a` w tabeli wyjściowej).
 

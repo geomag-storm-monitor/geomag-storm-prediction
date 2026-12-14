@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The offline Spark jobs build the Kp training table from NOAA DSCOVR and GFZ inputs, compare classifiers, and evaluate a frozen model. A local Compose configuration runs Kafka, the NOAA collector, PostgreSQL, Spark Structured Streaming that archives measurements and publishes a forecast for each 3-hour block, the consumer that stores measurements and forecasts, and the HTTP API that serves them. The simulator publishes a synthetic scenario on demand. The live forecast uses `kp-g1-v4`, trained on NASA OMNI 1-min data of 1998-2025: `kp-g1-v3` with the 0.95 percentile instead of the plasma maxima, so single SOLAR1 plasma spikes do not raise it. It has no independent test yet. [Kp data and evaluation](docs/data/kp-evaluation-data.md) · [Kp classifier](docs/data/kp-classifier.md) · [kp-g1-v3](docs/data/kp-classifier-v3.md) · [kp-g1-v4](docs/data/kp-classifier-v4.md)
+The system is intended to analyze solar wind measurements and forecast geomagnetic disturbances using a Lambda architecture: offline batch analysis and model training alongside live stream processing. The offline Spark jobs build the Kp training table from NASA OMNI 1-min and GFZ Kp inputs, compare classifiers on time-ordered folds, and freeze the chosen model. A local Compose configuration runs Kafka, the NOAA collector, PostgreSQL, Spark Structured Streaming that archives measurements and publishes a forecast for each 3-hour block, the consumer that stores measurements and forecasts, and the HTTP API that serves them. The simulator publishes a synthetic scenario on demand. The live forecast uses `kp-g1-v4`, trained on NASA OMNI 1-min data of 1998-2025: `kp-g1-v3` with the 0.95 percentile instead of the plasma maxima, so single SOLAR1 plasma spikes do not raise it. It has no independent test yet. [kp-g1-v4](docs/data/kp-classifier-v4.md) · [kp-g1-v3](docs/data/kp-classifier-v3.md) · [history: kp-g1-v1 on DSCOVR](docs/data/kp-classifier.md)
 
 ## Data flow
 
@@ -51,4 +51,3 @@ Kafka topics and the versioned measurement and forecast messages are defined in 
 - **Model and feature design:** validate available data, time windows, missing-data handling, and batch/stream parity before choosing the final pipeline.
 - **Operational details:** select compatible dependency versions, retention periods, alert thresholds, and deployment settings during implementation.
 
-Detailed design notes and diagrams belong in `docs/architecture/`.

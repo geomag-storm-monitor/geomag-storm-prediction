@@ -65,7 +65,7 @@ Magnetic field and plasma values have separate messages because their measuremen
 
 | `feature_version` | Model | `features` |
 |---|---|---|
-| `kp-features-v2` | `kp-g1-v1` | `bz_gsm_mean_nt`, `speed_mean_km_s`, `density_mean_cm3`, `bz_min_nt`, `bz_recent_60_mean_nt`, `bz_minutes`, `speed_minutes`, `density_minutes`, `bz_negative_minutes`, `bz_recent_60_minutes` |
+| `kp-features-v2` | `kp-g1-v1` (removed in #50; stored forecasts stay valid) | `bz_gsm_mean_nt`, `speed_mean_km_s`, `density_mean_cm3`, `bz_min_nt`, `bz_recent_60_mean_nt`, `bz_minutes`, `speed_minutes`, `density_minutes`, `bz_negative_minutes`, `bz_recent_60_minutes` |
 | `kp-features-v3` | `kp-g1-v3` | `newell_mean`, `newell_last60_mean`, `pressure_max_npa`, `doy_cos`, `speed_max_km_s`, `ey_max_mv_m`, `ut_cos`, `ey_mean_mv_m`, `bz_minutes`, `plasma_minutes`, `newell_minutes`, `pressure_minutes` |
 | `kp-features-v4` | `kp-g1-v4` | `newell_mean`, `newell_last60_mean`, `pressure_p95_npa`, `doy_cos`, `speed_p95_km_s`, `ey_p95_mv_m`, `ut_cos`, `ey_mean_mv_m`, `bz_minutes`, `plasma_minutes`, `newell_minutes`, `pressure_minutes` |
 
@@ -92,7 +92,7 @@ The `kp-features-v3` fields were added on 2026-12-14 (#44) without a new schema 
 
 - NOAA `time_tag` values have no time zone marker. They are treated as UTC; the format notice [SCN 26-21](https://www.weather.gov/media/notification/pdf_2026/scn26-21_Data_Format_Changes_Impacting_SWPC_Products.pdf) does not state it.
 - The meaning of nonzero `overall_quality` values is not confirmed, so the rule above excludes them.
-- The live active source observed on 7 December 2026 was SOLAR1, while `kp-g1-v1` was trained on DSCOVR. Its quality on the live source is not evaluated.
+- The live active source observed on 7 December 2026 was SOLAR1, while `kp-g1-v4` was trained on NASA OMNI. Its quality on SOLAR1 has no independent test yet ([kp-classifier-v4.md](../../docs/data/kp-classifier-v4.md)).
 
 ## Check
 

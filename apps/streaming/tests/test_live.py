@@ -9,7 +9,8 @@ from pyspark.sql import SparkSession
 
 from apps.simulator.src import simulate
 from apps.streaming.src import archive, live
-from apps.streaming.tests.test_forecast import START, mag, plasma, tiny_model
+from apps.streaming.tests.test_forecast_v3 import START, full_block, mag, plasma
+from apps.streaming.tests.test_forecast_v4 import tiny_model
 
 MINUTE = timedelta(minutes=1)
 
@@ -53,11 +54,11 @@ class LiveTest(unittest.TestCase):
 
     def test_waits_for_a_later_receipt_and_publishes_once_per_block(self):
         forecasts = self.forecasts()
-        self.store(mag(5), plasma(5))
+        self.store(*full_block())  # the last minute is received at the block start, not after it
         self.assertIsNone(forecasts.publish_due(START + MINUTE))
-        self.store(mag(1, -40.0, received_after=5))  # arrives late, so it proves completeness only
+        self.store(mag(1, -40.0, received_after=5))  # a repeat received late: it proves completeness only
         message = forecasts.publish_due(START + 5 * MINUTE)
-        self.assertEqual((message["status"], message["features"]["bz_min_nt"]), ("forecast", -3.0))
+        self.assertEqual((message["status"], message["features"]["bz_minutes"]), ("forecast", 180))
         self.assertIsNone(forecasts.publish_due(START + 6 * MINUTE))
         self.assertEqual(self.sent, [message])
         next_block = START + timedelta(hours=3)
@@ -76,7 +77,7 @@ class LiveTest(unittest.TestCase):
         def refuse(message):
             raise RuntimeError("Kafka is down")
 
-        self.store(mag(5), mag(0))
+        self.store(*full_block(), mag(0))
         forecasts = self.forecasts(publish=refuse)
         with self.assertRaises(RuntimeError):
             forecasts.publish_due(START + 2 * MINUTE)
@@ -91,7 +92,7 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(
             (message["event_id"], message["forecast_time_utc"], message["status"], message["run_id"],
              message["is_simulated"], message["sources"]),
-            ("test-model:2026-12-08T12:00:00Z:demo", "2026-12-08T12:00:00Z", "forecast", "demo",
+            ("test-model-v4:2026-12-08T12:00:00Z:demo", "2026-12-08T12:00:00Z", "forecast", "demo",
              True, ["simulator"]))
         self.assertEqual(message["features"]["bz_minutes"], 180)  # the marker minute is not an input
         self.assertEqual(runs.publish_due(START + 3 * MINUTE), [])
@@ -119,16 +120,18 @@ class LiveTest(unittest.TestCase):
         self.assertIsNone(blocks.publish_due(START + 5 * MINUTE))
         self.store(mag(5, -2.0), mag(0, -40.0), plasma(5))  # the minute 0 is after the window
         [message] = runs.publish_due(START + 5 * MINUTE)
-        self.assertLess(message["features"]["bz_min_nt"], -5)  # only the run's values
+        self.assertEqual(message["features"]["bz_minutes"], 180)  # only the run's values
         real = blocks.publish_due(START + 5 * MINUTE)
-        self.assertEqual((real["run_id"], real["features"]["bz_min_nt"]), (None, -2.0))
+        self.assertEqual((real["run_id"], real["features"]["bz_minutes"]), (None, 1))
+        self.assertAlmostEqual(real["features"]["ey_mean_mv_m"], 450.0 * 2.0 * 1e-3)  # minute 5 only
 
     def test_two_runs_are_forecast_separately(self):
         self.store(*simulate.generate("storm", START, "first"), *simulate.generate("quiet", START, "second"))
         found = {m["run_id"]: m for m in self.runs().publish_due(START + 2 * MINUTE)}
         self.assertEqual(sorted(found), ["first", "second"])
-        self.assertLess(found["first"]["features"]["bz_min_nt"], -5)  # the storm
-        self.assertGreater(found["second"]["features"]["bz_min_nt"], -5)  # the quiet run
+        # The storm couples far more energy than the quiet run.
+        self.assertGreater(found["first"]["features"]["ey_mean_mv_m"],
+                           5 * found["second"]["features"]["ey_mean_mv_m"])
 
     def test_old_runs_are_not_looked_for(self):
         self.store(*simulate.generate("quiet", START, "demo"))

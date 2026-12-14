@@ -6,7 +6,7 @@ from pathlib import Path
 from pyspark.sql import SparkSession, functions as F
 
 from packages.contracts.src import kp, messages
-from packages.features.src.kp import summarize_bz, summarize_minutes
+from packages.features.src.kp import features_v4
 
 EXAMPLES = Path(__file__).parents[1] / "examples"
 
@@ -34,8 +34,9 @@ class MessageContractTest(unittest.TestCase):
             messages.validate_measurement({**example("measurement_mag"), "kind": ["mag"]})
 
     def test_features_match_the_training_contract(self):
-        training = {field for pair in kp.MINUTE_VALUES.values() for field in pair} | set(kp.BZ_FEATURES)
-        self.assertEqual({*messages.FEATURE_COUNTS, *messages.FEATURE_VALUES}, training)
+        # kp-features-v2 (kp-g1-v1, removed in #50) stays readable for stored forecasts.
+        self.assertEqual(messages.FORECAST_FEATURES["kp-features-v2"],
+                         (messages.FEATURE_COUNTS, messages.FEATURE_VALUES))
         self.assertEqual(messages.BLOCK, kp.BLOCK)
         counts, values = messages.FORECAST_FEATURES[kp.FEATURE_VERSION_V3]
         self.assertEqual(tuple(values), kp.FEATURES_V3)
@@ -44,7 +45,7 @@ class MessageContractTest(unittest.TestCase):
         self.assertEqual(tuple(values), kp.FEATURES_V4)
         self.assertEqual(set(counts), {*kp.COUNTS_V4, *kp.JOINT_COUNTS_V4})
         self.assertEqual(set(messages.FORECAST_FEATURES),
-                         {kp.MODEL_FEATURE_VERSION, kp.FEATURE_VERSION_V3, kp.FEATURE_VERSION_V4})
+                         {"kp-features-v2", kp.FEATURE_VERSION_V3, kp.FEATURE_VERSION_V4})
 
     def test_v4_features_replace_only_the_maxima(self):
         self.assertEqual(kp.FEATURES_V4, ("newell_mean", "newell_last60_mean", "pressure_p95_npa",
@@ -132,34 +133,22 @@ class MeasurementFeatureTest(unittest.TestCase):
 
     def test_measurement_messages_feed_the_shared_features(self):
         """Separate mag and plasma messages work with the training feature functions."""
-        rows = []
-        for name in ("measurement_mag", "measurement_plasma"):
-            message = example(name)
-            rows.append((
-                message["measurement_time_utc"], message["received_at_utc"],
-                *[message.get(field) for field in kp.MINUTE_VALUES],
-            ))
-        text_schema = "measurement_time_utc STRING, received_at_utc STRING, " + ", ".join(
-            f"{field} DOUBLE" for field in kp.MINUTE_VALUES
-        )
-        table = self.spark.createDataFrame(rows, text_schema)
-        for column in ("measurement_time_utc", "received_at_utc"):
-            table = table.withColumn(column, F.to_timestamp(column))
-        self.assertEqual(table.schema.names, kp.MEASUREMENT_SCHEMA.names)
+        fields = ("bz_gsm_nt", "by_gsm_nt", "speed_km_s", "density_cm3")
+        rows = [(example(name)["measurement_time_utc"], *[example(name).get(field) for field in fields])
+                for name in ("measurement_mag", "measurement_plasma")]
+        table = self.spark.createDataFrame(
+            rows, "measurement_time_utc STRING, " + ", ".join(f"{field} DOUBLE" for field in fields))
+        table = table.withColumn("measurement_time_utc", F.to_timestamp("measurement_time_utc"))
 
-        end = F.unix_seconds("forecast_time_utc").alias("end")
-        base = summarize_minutes(table).select(end, "*").collect()
-        bz = summarize_bz(table).select(end, "*").collect()
-        expected_end = int(datetime.fromisoformat("2026-12-08T00:00:00+00:00").timestamp())
-        self.assertEqual([row.end for row in base], [expected_end])
-        self.assertEqual(
-            (base[0].bz_gsm_mean_nt, base[0].speed_mean_km_s, base[0].density_mean_cm3),
-            (2.12, 501.9, 0.79),
-        )
-        self.assertEqual((base[0].bz_minutes, base[0].speed_minutes), (1, 1))
-        # 22:56 is in the 21:00-00:00 window but before its last hour, which starts at 23:00.
-        self.assertEqual((bz[0].bz_recent_60_minutes, bz[0].bz_min_nt), (0, 2.12))
-
+        found = features_v4(table).collect()
+        self.assertEqual([row.forecast_time_utc for row in found], [datetime(2026, 12, 8)])
+        row = found[0]
+        self.assertEqual((row.bz_minutes, row.plasma_minutes), (1, 1))
+        # Mag (22:56) and plasma (22:55) are in different minutes: no Newell or Ey minute.
+        self.assertEqual((row.newell_minutes, row.pressure_minutes), (0, 1))
+        self.assertIsNone(row.newell_mean)
+        self.assertEqual(row.speed_p95_km_s, 501.9)
+        self.assertAlmostEqual(row.pressure_p95_npa, 1.6726e-6 * 0.79 * 501.9 ** 2)
 
 if __name__ == "__main__":
     unittest.main()
