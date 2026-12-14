@@ -173,7 +173,7 @@ Ta analiza wykracza poza plan. `ml/evaluation/kp_feature_count_curve.py` kontynu
 
 ## Decyzja
 
-Zespół wybrał 2026-12-13 zestaw **8 cech bez indeksów geomagnetycznych** dla modelu `kp-g1-v2`:
+Zespół wybrał 2026-12-13 zestaw **8 cech bez indeksów geomagnetycznych** dla modelu `kp-g1-v3` (nazwa `kp-g1-v2` jest zajęta przez wcześniejszy eksperyment walidacyjny na DSCOVR):
 
 | Cecha | Wymaga |
 |---|---|
