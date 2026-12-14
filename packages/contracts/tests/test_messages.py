@@ -40,7 +40,24 @@ class MessageContractTest(unittest.TestCase):
         counts, values = messages.FORECAST_FEATURES[kp.FEATURE_VERSION_V3]
         self.assertEqual(tuple(values), kp.FEATURES_V3)
         self.assertEqual(set(counts), {*kp.COUNTS_V3, *kp.JOINT_COUNTS_V3})
-        self.assertEqual(set(messages.FORECAST_FEATURES), {kp.MODEL_FEATURE_VERSION, kp.FEATURE_VERSION_V3})
+        counts, values = messages.FORECAST_FEATURES[kp.FEATURE_VERSION_V4]
+        self.assertEqual(tuple(values), kp.FEATURES_V4)
+        self.assertEqual(set(counts), {*kp.COUNTS_V4, *kp.JOINT_COUNTS_V4})
+        self.assertEqual(set(messages.FORECAST_FEATURES),
+                         {kp.MODEL_FEATURE_VERSION, kp.FEATURE_VERSION_V3, kp.FEATURE_VERSION_V4})
+
+    def test_v4_features_replace_only_the_maxima(self):
+        self.assertEqual(kp.FEATURES_V4, ("newell_mean", "newell_last60_mean", "pressure_p95_npa",
+                                          "doy_cos", "speed_p95_km_s", "ey_p95_mv_m", "ut_cos",
+                                          "ey_mean_mv_m"))
+        self.assertEqual(len(kp.TRAINING_COLUMNS_V4), len(kp.TRAINING_COLUMNS_V3))
+        self.assertFalse(set(kp.PEAKS_V4) & set(kp.TRAINING_COLUMNS_V4))
+        v3 = example("forecast_kp_g1_v3")
+        v4 = {**v3, "feature_version": "kp-features-v4", "features": {
+            kp.PEAKS_V4.get(name, name): value for name, value in v3["features"].items()}}
+        messages.validate_forecast(v4)
+        with self.assertRaises(ValueError):  # v3 names under the v4 version
+            messages.validate_forecast({**v3, "feature_version": "kp-features-v4"})
 
     def test_features_follow_the_feature_version(self):
         v3 = example("forecast_kp_g1_v3")

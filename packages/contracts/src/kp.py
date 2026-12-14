@@ -51,6 +51,25 @@ TRAINING_COLUMNS_V3 = (
     *FEATURES_V3, *COUNTS_V3, *JOINT_COUNTS_V3,
     "kp_thirds", "label_g1_plus", "feature_version", "wind_source", "kp_source", "is_simulated",
 )
+# kp-features-v4 (#48, ml/training/kp_model_plan_v4.json): kp-features-v3 with the three
+# maxima replaced by the 0.95 percentile of the same minute values in [t - 3 h, t):
+#   pressure_p95_npa (nPa), speed_p95_km_s (km/s), ey_p95_mv_m (mV/m).
+# The percentile is exact, with linear interpolation between the sorted minute values (Spark
+# SQL percentile, numpy method "linear"); null minutes are left out. Single spikes of a few
+# minutes do not raise it; a level held for more than about 5% of the minutes does. The other
+# 5 features, the counts and the joint counts are those of kp-features-v3.
+FEATURE_VERSION_V4 = "kp-features-v4"
+PERCENTILE_V4 = 0.95
+PEAKS_V4 = {
+    "pressure_max_npa": "pressure_p95_npa",
+    "speed_max_km_s": "speed_p95_km_s",
+    "ey_max_mv_m": "ey_p95_mv_m",
+}
+FEATURES_V4 = tuple(PEAKS_V4.get(name, name) for name in FEATURES_V3)
+COUNTS_V4 = COUNTS_V3
+JOINT_COUNTS_V4 = JOINT_COUNTS_V3
+TRAINING_SCHEMA_V4 = "kp-training-v4"
+TRAINING_COLUMNS_V4 = tuple(PEAKS_V4.get(name, name) for name in TRAINING_COLUMNS_V3)
 LABEL_SCHEMA = "forecast_time_utc TIMESTAMP, kp_thirds INT"
 TRAINING_COLUMNS = (
     "forecast_time_utc", "input_start_utc", "target_end_utc",
