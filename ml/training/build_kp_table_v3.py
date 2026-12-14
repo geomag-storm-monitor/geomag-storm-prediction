@@ -63,15 +63,24 @@ def year_features(spark, cache_dir, year):
     times (1 Jan Y 00:00, 1 Jan Y+1 00:00]. Minutes without any value are left out; NaN in
     the cache becomes null. Returns the frame and the number of minutes passed to Spark.
     """
+    a, b = datetime(year, 1, 1, tzinfo=UTC), datetime(year + 1, 1, 1, tzinfo=UTC)
+    return minute_features(spark, epoch_minute(a), load_minutes(cache_dir, a, b, COUPLING_MINUTE_VALUES))
+
+
+def minute_features(spark, first_minute, data):
+    """kp-features-v3 measurement features of minute arrays starting at epoch minute first_minute.
+
+    data maps COUPLING_MINUTE_VALUES to equal-length arrays with NaN for a missing value. Used
+    for the OMNI cache and for other sources on the same minute grid (the 2026 test).
+    """
     import pandas as pd
     from pyspark.sql import functions as F
 
-    a, b = datetime(year, 1, 1, tzinfo=UTC), datetime(year + 1, 1, 1, tzinfo=UTC)
-    data = load_minutes(cache_dir, a, b, COUPLING_MINUTE_VALUES)
-    values = {name: data[name].astype(float) for name in COUPLING_MINUTE_VALUES}
+    values = {name: np.asarray(data[name], dtype=float) for name in COUPLING_MINUTE_VALUES}
+    size = len(values[COUPLING_MINUTE_VALUES[0]])
     keep = np.any([np.isfinite(x) for x in values.values()], axis=0)
     minutes = pd.DataFrame({
-        "epoch_minute": np.arange(epoch_minute(a), epoch_minute(b), dtype=np.int64)[keep],
+        "epoch_minute": np.arange(first_minute, first_minute + size, dtype=np.int64)[keep],
         **{name: x[keep] for name, x in values.items()},
     })
     measurements = spark.createDataFrame(minutes).select(
@@ -87,7 +96,6 @@ def year_features(spark, cache_dir, year):
 def measurement_features(spark, cache_dir, first_year, last_year):
     """Measurement features of all years as a Spark frame keyed by forecast_time_utc."""
     import pandas as pd
-    from pyspark.sql import functions as F
 
     parts, minute_rows = [], 0
     for year in range(first_year, last_year + 1):
@@ -95,12 +103,17 @@ def measurement_features(spark, cache_dir, first_year, last_year):
         parts.append(part)
         minute_rows += rows
         print(f"{year}: {rows} minutes, {len(part)} windows", flush=True)
-    frame = pd.concat(parts, ignore_index=True)
-    features = spark.createDataFrame(frame).select(
+    return spark_features(spark, pd.concat(parts, ignore_index=True)), minute_rows
+
+
+def spark_features(spark, frame):
+    """The pandas frame of minute_features as a Spark frame keyed by forecast_time_utc."""
+    from pyspark.sql import functions as F
+
+    return spark.createDataFrame(frame).select(
         F.timestamp_seconds("forecast_seconds").alias("forecast_time_utc"),
         *[F.when(~F.isnan(name), F.col(name)).alias(name) if frame[name].dtype.kind == "f" else name
           for name in frame.columns if name != "forecast_seconds"])
-    return features, minute_rows
 
 
 def read_labels(kp_dir, start, end):
