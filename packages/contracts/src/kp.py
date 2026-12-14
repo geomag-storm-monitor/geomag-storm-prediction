@@ -39,6 +39,13 @@ FEATURES_V3 = (
     "speed_max_km_s", "ey_max_mv_m", "ut_cos", "ey_mean_mv_m",
 )
 COUNTS_V3 = ("bz_minutes", "plasma_minutes")
+# The training table built from these features (ml/training/build_kp_table_v3.py).
+TRAINING_SCHEMA_V3 = "kp-training-v3"
+TRAINING_COLUMNS_V3 = (
+    "forecast_time_utc", "input_start_utc", "target_end_utc",
+    *FEATURES_V3, *COUNTS_V3,
+    "kp_thirds", "label_g1_plus", "feature_version", "wind_source", "kp_source", "is_simulated",
+)
 LABEL_SCHEMA = "forecast_time_utc TIMESTAMP, kp_thirds INT"
 TRAINING_COLUMNS = (
     "forecast_time_utc", "input_start_utc", "target_end_utc",
