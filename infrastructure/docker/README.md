@@ -10,9 +10,9 @@ Start Docker Desktop, then run this PowerShell command from the repository root.
 docker compose -f infrastructure/compose/compose.ml.yaml up --build
 ```
 
-The `pipeline` service builds the `kp-g1-v4` model used by streaming (#48, plan `ml/training/kp_model_plan_v4.json`) and executes the [EDA notebook](../../ml/notebooks/kp_training_eda.ipynb). It needs the NASA OMNI 1-min and GFZ Kp files of 1998–2025 listed in [data/README.md](../../data/README.md); it downloads nothing and never reads 2026. The `jupyter` service starts after it succeeds. Open the `http://127.0.0.1:8888/tree?token=...` address from the log. The port is published only on this computer. Press `Ctrl+C` to stop.
+The `pipeline` service builds the `kp-g1-v4` model used by streaming (#48, plan `ml/training/kp_model_plan_v4.json`) and executes the [EDA notebook](../../ml/notebooks/kp_training_eda.ipynb) and the [results notebook](../../ml/notebooks/kp_model_v4_results.ipynb). It needs the NASA OMNI 1-min and GFZ Kp files of 1998–2025 listed in [data/README.md](../../data/README.md); it downloads nothing and never reads 2026. The `jupyter` service starts after it succeeds. Open the `http://127.0.0.1:8888/tree?token=...` address from the log. The port is published only on this computer. Press `Ctrl+C` to stop.
 
-Later runs skip every step whose output already exists; the notebook is executed again.
+Later runs skip every step whose output already exists; the notebooks are executed again. The results notebook fits the chosen candidate on each validation fold again (about a minute) for its precision–recall and threshold plots, and stops if the scores differ from the report.
 
 Executed notebooks are saved in `data/processed/notebooks/`. Work on those copies; saving outputs into `ml/notebooks/` would change tracked files. The next run replaces the copies.
 
@@ -42,7 +42,7 @@ To repeat a step, delete its output and the outputs of the steps after it:
 | Table | `data/processed/kp-table-v4/` |
 | Candidate comparison | `data/processed/kp-model-v4-validation/report.json` |
 | Training | `models/kp-g1-v4/` |
-| EDA notebook | `data/processed/notebooks/kp_training_eda.ipynb` |
+| Notebooks (executed on every run) | `data/processed/notebooks/kp_training_eda.ipynb`, `kp_model_v4_results.ipynb` |
 
 The comparison of `kp-g1-v4` with `kp-g1-v3` on folds A, B and C needs the `kp-v3` table and validation report below. It writes `data/processed/kp-model-v4-validation/comparison_v3.json`:
 

@@ -9,9 +9,9 @@ x-ml: &ml
 
 services:
   # One-off job for the historical ML flow of the streaming model kp-g1-v4 (#48,
-  # ml/training/kp_model_plan_v4.json) and its EDA notebook. It needs the OMNI 1-min files in
+  # ml/training/kp_model_plan_v4.json), its EDA and results notebooks. It needs the OMNI 1-min files in
   # data/raw/omni and GFZ Kp in data/raw/kp-gfz (data/README.md) and never reads 2026. A step
-  # is skipped when its output already exists; the notebook is executed again on every run.
+  # is skipped when its output already exists; the notebooks are executed again on every run.
   pipeline:
     <<: *ml
     environment:
@@ -28,8 +28,8 @@ services:
         test -f data/processed/kp-model-v4-validation/report.json || python -m ml.training.train_kp_model_v3 --plan ml/training/kp_model_plan_v4.json --table data/processed/kp-table-v4 --validation-report data/processed/kp-model-v4-validation/report.json
         echo '== 4/5 train and freeze kp-g1-v4'
         test -d models/kp-g1-v4 || python -m ml.training.train_kp_model_v3 --plan ml/training/kp_model_plan_v4.json --table data/processed/kp-table-v4 --output models/kp-g1-v4
-        echo '== 5/5 execute the EDA notebook'
-        jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=600 --output-dir data/processed/notebooks ml/notebooks/kp_training_eda.ipynb
+        echo '== 5/5 execute the EDA and results notebooks'
+        jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=900 --output-dir data/processed/notebooks ml/notebooks/kp_training_eda.ipynb ml/notebooks/kp_model_v4_results.ipynb
 
   # One-off job for kp-g1-v3 (#44), started on its own:
   #   docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v3
