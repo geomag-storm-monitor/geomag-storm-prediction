@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ForecastCoverage } from '../components/ForecastCoverage'
 import { ForecastTable } from '../components/ForecastTable'
 import { Icon } from '../components/Icon'
 import { Panel } from '../components/Panel'
@@ -51,12 +52,12 @@ export function History({ forecasts, forecastNow, block, api = false }: Pick<Das
               <div><dt>Okres ważności</dt><dd>{timeRange(forecast.start, forecast.end, true)}</dd></div>
               <div><dt>Ważność</dt><dd>{forecast.is_current ? 'Bieżąca' : 'Zakończona'}</dd></div>
               <div><dt>Okno wejściowe</dt><dd>{timeRange(forecast.start - blockMinutes, forecast.start, true)}</dd></div>
-              <div><dt>Pokrycie Bz</dt><dd>{forecast.features.bz_minutes}/{blockMinutes} min</dd></div>
               <div><dt>Próg modelu</dt><dd>{percent(forecast.threshold)}</dd></div>
               <div><dt>Model</dt><dd>{forecast.model_version}</dd></div>
               <div><dt>Źródła</dt><dd>{forecast.sources.join(', ') || '—'}</dd></div>
               {forecast.is_simulated && <div><dt>Symulacja</dt><dd>{forecast.run_id}</dd></div>}
             </dl>
+            <ForecastCoverage forecast={forecast} />
             <a className="details-link" href={forecastHref('pomiary', forecast.forecast_time_utc, api ? forecast.run_id : undefined)}>
               {api ? 'Zobacz pomiary w oknie wejściowym' : 'Zobacz pomiary z tego okresu'}<Icon name="arrow" />
             </a>

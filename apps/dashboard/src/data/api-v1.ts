@@ -33,6 +33,7 @@ type MeasurementFields = SimulationMetadata & {
 export type MagneticMeasurement = MeasurementFields & {
   kind: 'mag'
   bz_gsm_nt: number | null
+  by_gsm_nt?: number | null
 }
 
 export type PlasmaMeasurement = MeasurementFields & {
@@ -63,7 +64,7 @@ export type LatestMeasurementsResponse = ResponseMetadata & {
   plasma: LatestMeasurement<PlasmaMeasurement>
 }
 
-export type ForecastFeatures = {
+type LegacyForecastFeatures = {
   bz_gsm_mean_nt: number | null
   bz_minutes: number
   speed_mean_km_s: number | null
@@ -75,6 +76,33 @@ export type ForecastFeatures = {
   bz_recent_60_mean_nt: number | null
   bz_recent_60_minutes: number
 }
+
+type JointForecastFeatures = {
+  newell_mean: number | null
+  newell_last60_mean: number | null
+  ey_mean_mv_m: number | null
+  doy_cos: number | null
+  ut_cos: number | null
+  bz_minutes: number
+  plasma_minutes: number
+  newell_minutes: number
+  pressure_minutes: number
+}
+
+type ForecastFeaturePayload =
+  | { feature_version: 'kp-features-v2'; features: LegacyForecastFeatures }
+  | { feature_version: 'kp-features-v3'; features: JointForecastFeatures & {
+    pressure_max_npa: number | null
+    speed_max_km_s: number | null
+    ey_max_mv_m: number | null
+  } }
+  | { feature_version: 'kp-features-v4'; features: JointForecastFeatures & {
+    pressure_p95_npa: number | null
+    speed_p95_km_s: number | null
+    ey_p95_mv_m: number | null
+  } }
+  // The HTTP reader retains the common fields of an unfamiliar feature version.
+  | { feature_version: string; features: null }
 
 type ForecastResult =
   | {
@@ -88,7 +116,7 @@ type ForecastResult =
     above_threshold: null
   }
 
-export type ForecastRecord = SimulationMetadata & ForecastResult & {
+export type ForecastRecord = SimulationMetadata & ForecastResult & ForecastFeaturePayload & {
   schema_version: 'forecast-v1'
   event_id: string
   forecast_time_utc: UtcTimestamp
@@ -96,8 +124,6 @@ export type ForecastRecord = SimulationMetadata & ForecastResult & {
   issued_at_utc: UtcTimestamp
   threshold: number
   model_version: string
-  feature_version: string
-  features: ForecastFeatures
   sources: string[]
   is_current: boolean
 }
