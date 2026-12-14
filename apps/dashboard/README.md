@@ -29,6 +29,7 @@ Select **API** from **Tryb** in the header. When developing the frontend with Vi
 
 - **Przegląd** shows the current application forecast, three recent blocks, the latest readings and three hours of measurements. The forecast and measurement requests report their status and response times independently.
 - **Historia** lists the eight most recent forecast blocks served by the API in its original order. Filter them by time or model result, then select a row for the UTC issue time and target window, model version, and provenance. The list is empty until a forecast reaches storage. Check that the local model is installed and the streaming producer and consumer are running. A stored block can report insufficient data and have no probability.
+- The current forecast and history details show how many of the 180 input minutes contained Bz, By and speed together, and how many contained density and speed together. Both `kp-g1-v3` and `kp-g1-v4` require at least 60 minutes in each group. The panel uses the counts stored with the forecast and shows the deficit for each group when inputs are insufficient. Older v1 records show Bz coverage. For an unfamiliar feature version, the panel shows the forecast result and marks coverage unavailable.
 - Use **Zobacz pomiary w oknie wejściowym** in the current forecast or history details to open the three-hour measurement window ending at that block's start in UTC. The link carries the simulation run when applicable. The view excludes measurements at the block start and measurements received after it. These readings describe the available input window. They may differ from the samples used by the model.
 - **Pomiary** shows a configurable window from 1 to 24 hours. To select a historical window, enter its exclusive end in **Koniec okna (UTC, opcjonalny)** and select **Zastosuj**. Clear the end field and apply again to resume the rolling window.
 - The applied measurements window stays selected when you navigate between views within the same data source.
@@ -49,11 +50,12 @@ The simulator publishes measurements for the hours leading into its printed fore
 
 ## Walk through the demo
 
-The sidebar opens the overview, measurements, and forecast history. The header labels every scenario as **Dane demo**. Simulated records also show their provenance.
+The sidebar opens the overview, measurements, and forecast history. The header labels every scenario as **Dane demo**. The offline examples use synthetic data, with a separate run ID for each scenario.
 
 - In **Przykładowe odpowiedzi API**, the overview shows fresh Bz and stale plasma. Open the 12:00 UTC forecast in **Historia** and follow **Zobacz pomiary z tego okresu**. The forecast input window excludes the Bz readings received after 12:00 UTC. Change the range to **Ostatnie 3 godziny** to see those readings in measurement history.
-- In **Brak świeżego Bz**, history shows an unavailable current forecast and a historical result of 0%. **Brak danych** shows the empty states for measurements and forecasts.
-- In **Przerwa i wznowienie strumienia**, playback advances the demo UTC clock by one minute per second. Restart returns to 12:05 UTC. The first resumed Bz reading arrives at 12:21 UTC.
+- In **Przekroczenie progu**, the v4 forecast is above the threshold in its record. In **Brak świeżego Bz**, the current forecast shows a deficit for Bz, By and speed. History also shows a separate result of 0%.
+- In **Brak części pomiarów gęstości**, the current forecast shows a deficit for density and speed. **Brak danych** shows the empty states for measurements and forecasts.
+- In **Przerwa i wznowienie strumienia**, the current forecast shows deficits for both groups. Playback advances the demo UTC clock by one minute per second. Restart returns to 12:05 UTC. The first resumed Bz reading arrives at 12:21 UTC. The stored coverage for the existing forecast stays fixed during playback.
 
 ## Source layout
 

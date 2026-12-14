@@ -4,7 +4,7 @@ import { adaptDashboard } from '../src/data/dashboardAdapter'
 import { demoResponses, initialMinute, recoveryMinute } from '../src/data/demo'
 import { currentForecast, forecastInputs, forecastStatus, metricValue, readingsInWindow, readingStatus } from '../src/data/selectors'
 
-it.each(['threshold', 'missing-bz', 'interruption'] as const)('uses contract provenance and event IDs in the %s scenario', (scenario) => {
+it.each(['quiet', 'threshold', 'missing-bz', 'missing-density', 'interruption'] as const)('uses contract provenance and event IDs in the %s scenario', (scenario) => {
   const { measurements, forecasts } = demoResponses(scenario, initialMinute)
   const runId = `dashboard-${scenario}`
   expect(measurements.mag.length).toBeGreaterThan(0)
@@ -21,12 +21,26 @@ it.each(['threshold', 'missing-bz', 'interruption'] as const)('uses contract pro
   for (const forecast of forecasts.forecasts) {
     expect(forecast).toMatchObject({
       sources: ['simulator'], is_simulated: true, run_id: runId,
+      model_version: 'kp-g1-v4', feature_version: 'kp-features-v4',
       event_id: `${forecast.model_version}:${forecast.forecast_time_utc}:${runId}`,
     })
   }
 })
 
 describe('forecast scenarios', () => {
+  it.each([
+    ['missing-bz', 59, 179],
+    ['missing-density', 178, 59],
+    ['interruption', 59, 59],
+  ] as const)('keeps the input coverage for %s fixed as playback advances', (scenario, newell, pressure) => {
+    for (const now of [initialMinute, recoveryMinute]) {
+      expect(demoResponses(scenario, now).forecasts.forecasts[0]).toMatchObject({
+        status: 'insufficient_data',
+        features: { newell_minutes: newell, pressure_minutes: pressure },
+      })
+    }
+  })
+
   it('distinguishes zero probability, insufficient data and an empty forecast list', () => {
     const { forecasts } = adaptDashboard(demoResponses('missing-bz', initialMinute))
     const [missing, zero] = forecasts

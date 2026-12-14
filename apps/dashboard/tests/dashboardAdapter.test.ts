@@ -27,7 +27,7 @@ describe('API v1 dashboard adapter', () => {
   it('keeps the forecast issue instant separate from its block boundaries', () => {
     const [current] = snapshot.forecasts
 
-    expect(current).toMatchObject({ is_current: true, above_threshold: false, threshold: 0.081113 })
+    expect(current).toMatchObject({ is_current: true, above_threshold: false, threshold: 0.14 })
     expect(current.issued).toBeGreaterThan(current.start)
     expect(current.end - current.start).toBe(180)
     expect(current.issued_at_utc).toBe('2026-12-08T12:00:20Z')

@@ -1,4 +1,5 @@
 import { MeasurementCards } from '../components/MeasurementCards'
+import { ForecastCoverage } from '../components/ForecastCoverage'
 import { ForecastTable } from '../components/ForecastTable'
 import { Icon } from '../components/Icon'
 import { Panel } from '../components/Panel'
@@ -52,6 +53,7 @@ export function CurrentForecastPanel({ forecast, api = false }: { forecast?: For
             <div><dt>Źródła</dt><dd>{forecast.sources.join(', ') || '—'}</dd></div>
             {forecast.is_simulated && <div><dt>Symulacja</dt><dd>{forecast.run_id}</dd></div>}
           </dl>
+          <ForecastCoverage forecast={forecast} />
           {api && <a className="details-link" href={forecastHref('pomiary', forecast.forecast_time_utc, forecast.run_id)}>
             Zobacz pomiary w oknie wejściowym<Icon name="arrow" />
           </a>}
@@ -93,12 +95,6 @@ export function Overview({ forecasts, mag, plasma, now, latest, interrupted }: D
               )
             })}
           </dl>
-          {forecast && (
-            <div className="coverage">
-              <div><label htmlFor="overview-coverage">Pokrycie Bz w oknie wejściowym</label><strong>{forecast.features.bz_minutes}/{blockMinutes} min</strong></div>
-              <progress id="overview-coverage" value={forecast.features.bz_minutes} max={blockMinutes} />
-            </div>
-          )}
           <p className="source">Stan odczytów na <Time minute={latest.now} seconds /></p>
         </div>
       </Panel>

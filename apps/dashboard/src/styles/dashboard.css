@@ -251,7 +251,7 @@ select:hover, .control-icon:hover { background: var(--subtle); border-color: var
 }
 .panel-heading h2 .icon { color: var(--secondary); }
 .forecast-body, .quality-body { padding: 16px; }
-.forecast-headline, .coverage > div, .source, .metric-body {
+.forecast-headline, .coverage-row > div, .source, .metric-body {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -283,7 +283,12 @@ dd { margin-top: 3px; line-height: 18px; }
 .quality-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .quality-row dt { color: var(--text); }
 .quality-row dd, .metric-body time { color: var(--secondary); font-size: 11px; }
-.coverage { margin-top: 14px; color: var(--secondary); font-size: 12px; }
+.coverage { margin-top: 14px; color: var(--secondary); font-size: 12px; overflow-wrap: anywhere; }
+.coverage h3 { margin-bottom: 4px; color: var(--text); font-size: 13px; font-weight: 500; }
+.coverage-row { margin-top: 10px; }
+.coverage-row p { margin-top: 4px; }
+.coverage-row strong { white-space: nowrap; }
+.history-detail > .coverage { margin-inline: 16px; }
 .coverage strong { color: var(--text); font-weight: 500; }
 .coverage progress {
   display: block;

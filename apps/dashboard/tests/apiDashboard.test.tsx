@@ -112,7 +112,8 @@ describe('dashboard API mode', () => {
     ])
     expect(host.textContent).toContain('Świeże')
     expect(host.textContent).toContain('Nieaktualne')
-    expect(host.querySelector('.forecast-panel')?.textContent).toContain('kp-g1-v1')
+    expect(host.querySelector('.forecast-panel')?.textContent).toContain('kp-g1-v4')
+    expect(host.querySelector('.forecast-panel')?.textContent).toContain('Bz + By + prędkość174/180 min')
     expect(host.textContent).not.toContain('Dane demo')
 
     await goToMeasurements()
@@ -302,6 +303,7 @@ describe('dashboard API mode', () => {
     expect(host.querySelectorAll('.forecast-table tbody tr')).toHaveLength(1)
     expect(host.querySelector('.history-detail')?.textContent).toContain('Niewystarczające dane')
     expect(host.querySelector('.history-detail')?.textContent).toContain('Prawdopodobieństwo G1+—')
+    expect(host.querySelector('.history-detail')?.textContent).toContain('Bz + By + prędkość59/180 min')
   })
 
   it('expires the cached current block at the server target end even during an API error', async () => {

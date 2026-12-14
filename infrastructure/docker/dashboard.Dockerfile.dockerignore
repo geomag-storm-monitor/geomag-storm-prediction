@@ -8,4 +8,7 @@
 !apps/dashboard/src/**
 !apps/dashboard/tests/**
 !packages/contracts/examples/api/*.json
+!packages/contracts/examples/forecast.json
+!packages/contracts/examples/forecast_kp_g1_v3.json
+!packages/contracts/examples/forecast_kp_g1_v4.json
 !infrastructure/docker/dashboard.nginx.conf
