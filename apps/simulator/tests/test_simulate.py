@@ -51,12 +51,19 @@ class GenerateTest(unittest.TestCase):
 
     def test_the_gap_stops_the_data_before_the_block(self):
         found = times(simulate.generate("gap", BLOCK, "demo"))
-        self.assertEqual((len(found), found[-2], found[-1]), (91, "10:29", "12:00"))
+        self.assertEqual((len(found), found[-2], found[-1]), (51, "09:49", "12:00"))
 
     def test_a_storm_has_a_southward_field_and_fast_wind(self):
         batch = simulate.generate("storm", BLOCK, "demo")
         self.assertTrue(all(m["bz_gsm_nt"] < -5 for m in batch if m["kind"] == "mag"))
         self.assertTrue(all(m["speed_km_s"] > 550 for m in batch if m["kind"] == "plasma"))
+
+    def test_every_magnetic_field_message_has_bz_and_by(self):
+        for scenario in simulate.SCENARIOS:
+            for message in simulate.generate(scenario, BLOCK, "demo"):
+                if message["kind"] == "mag":
+                    self.assertIsInstance(message["bz_gsm_nt"], float)
+                    self.assertIsInstance(message["by_gsm_nt"], float)
 
     def test_a_run_id_with_a_colon_is_rejected(self):
         with self.assertRaises(ValueError):

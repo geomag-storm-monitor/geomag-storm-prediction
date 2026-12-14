@@ -1,5 +1,7 @@
 # Klasyfikator G1+ w Spark MLlib
 
+Nowy model `kp-g1-v3` uczony na NASA OMNI 1998–2025 i jego test na 2026 roku opisuje [kp-classifier-v3.md](kp-classifier-v3.md). Ten dokument dotyczy `kp-g1-v1` i eksperymentu `kp-g1-v2`.
+
 Model zwraca prawdopodobieństwo, że ostateczny Kp GFZ osiągnie co najmniej 14 trzecich w nadchodzącym trzygodzinnym bloku UTC. Dane historyczne korzystają z czasu pomiaru DSCOVR. Weryfikacja dostępności przy odbiorze i porównanie wsadu ze strumieniem należą do integracji aplikacji. [Dane i podział chronologiczny](kp-evaluation-data.md)
 
 ## Dobór cech i modelu

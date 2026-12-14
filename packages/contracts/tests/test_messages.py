@@ -21,7 +21,7 @@ class MessageContractTest(unittest.TestCase):
             with self.subTest(name):
                 messages.validate_measurement(example(name))
         for name in ("forecast", "forecast_above_threshold", "forecast_simulated",
-                     "forecast_insufficient_data"):
+                     "forecast_insufficient_data", "forecast_kp_g1_v3"):
             with self.subTest(name):
                 messages.validate_forecast(example(name))
 
@@ -37,12 +37,33 @@ class MessageContractTest(unittest.TestCase):
         training = {field for pair in kp.MINUTE_VALUES.values() for field in pair} | set(kp.BZ_FEATURES)
         self.assertEqual({*messages.FEATURE_COUNTS, *messages.FEATURE_VALUES}, training)
         self.assertEqual(messages.BLOCK, kp.BLOCK)
+        counts, values = messages.FORECAST_FEATURES[kp.FEATURE_VERSION_V3]
+        self.assertEqual(tuple(values), kp.FEATURES_V3)
+        self.assertEqual(set(counts), {*kp.COUNTS_V3, *kp.JOINT_COUNTS_V3})
+        self.assertEqual(set(messages.FORECAST_FEATURES), {kp.MODEL_FEATURE_VERSION, kp.FEATURE_VERSION_V3})
+
+    def test_features_follow_the_feature_version(self):
+        v3 = example("forecast_kp_g1_v3")
+        for change in (
+            {"feature_version": "kp-features-v2"},  # v3 fields under the old version
+            {"feature_version": "kp-features-v9"},
+            {"features": {**v3["features"], "bz_gsm_mean_nt": 1.0}},
+            {"features": {**v3["features"], "newell_minutes": 181}},
+            {"features": {**v3["features"], "pressure_minutes": 60.0}},
+        ):
+            with self.subTest(change), self.assertRaises(ValueError):
+                messages.validate_forecast({**v3, **change})
+        with self.assertRaises(ValueError):
+            messages.validate_forecast({**example("forecast"), "feature_version": "kp-features-v3"})
+        messages.validate_forecast({**v3, "features": {**v3["features"], "newell_mean": None}})
 
     def test_invalid_measurements_are_rejected(self):
         for change in (
             {"measurement_time_utc": "2026-12-07T22:56:00"},  # no UTC marker
             {"bz_gsm_nt": float("nan")},
             {"bz_gsm_nt": 10 ** 400},  # too large for a float
+            {"by_gsm_nt": float("inf")},
+            {"by_gsm_nt": "2.1"},
             {"speed_km_s": 400.0},  # a plasma value in a magnetic field message
             {"is_simulated": True},  # a real source marked as simulated
             {"run_id": "demo-storm-1"},
@@ -50,6 +71,20 @@ class MessageContractTest(unittest.TestCase):
         ):
             with self.subTest(change), self.assertRaises(ValueError):
                 messages.validate_measurement({**example("measurement_mag"), **change})
+
+    def test_messages_written_before_by_was_added_stay_valid(self):
+        old = {key: value for key, value in example("measurement_mag").items() if key != "by_gsm_nt"}
+        messages.validate_measurement(old)
+        messages.validate_measurement({**example("measurement_mag"), "by_gsm_nt": None})
+
+    def test_by_belongs_only_to_magnetic_field_messages(self):
+        with self.assertRaises(ValueError):
+            messages.validate_measurement({**example("measurement_plasma"), "by_gsm_nt": 1.0})
+        with self.assertRaises(ValueError):
+            messages.validate_measurement({**example("measurement_mag"), "bz_gsm_nt": None, "extra": 1})
+        incomplete = {key: value for key, value in example("measurement_mag").items() if key != "bz_gsm_nt"}
+        with self.assertRaises(ValueError):
+            messages.validate_measurement(incomplete)
 
     def test_a_missing_forecast_is_not_a_zero_probability(self):
         missing = example("forecast_insufficient_data")

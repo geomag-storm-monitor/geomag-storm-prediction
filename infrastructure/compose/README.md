@@ -30,7 +30,7 @@ After editing the dashboard, rebuild its image with `docker compose -f infrastru
 
 ## Model
 
-The `streaming` service reads `models/kp-g1-v1/` from this computer; Git does not contain it, so [build it with the ML flow](../docker/README.md) first. Without it the service logs `No model in ...` and keeps restarting while the other services work. `up --wait` can still report success, so check its log. To leave it out:
+The `streaming` service reads `models/kp-g1-v3/` from this computer; Git does not contain it, so [build it with the ML flow](../docker/README.md#kp-g1-v3) first. To run the previous model, set `MODEL_PATH=models/kp-g1-v1` for the service. Without it the service logs `No model in ...` and keeps restarting while the other services work. `up --wait` can still report success, so check its log. To leave it out:
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml up -d --wait kafka ingestion postgres consumer api
@@ -60,7 +60,7 @@ To start only the broker, add `kafka` after `up -d --wait`.
 
 ## Simulator
 
-The `simulator` service publishes one [simulated scenario](../../apps/simulator/README.md) and exits, so `up` does not start it. Run it with the scenario name (`quiet`, `storm`, or `gap`); the first run builds its image. It needs the services above and, for the forecast, the model.
+The `simulator` service publishes one [simulated scenario](../../apps/simulator/README.md) and exits, so `up` does not start it, and `up --build` does not rebuild it: after changing the simulator, run `docker compose -f infrastructure/compose/compose.yaml build simulator`. Run it with the scenario name (`quiet`, `storm`, or `gap`); the first run builds its image. It needs the services above and, for the forecast, the model.
 
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml run --rm simulator storm

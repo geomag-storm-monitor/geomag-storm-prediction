@@ -6,6 +6,7 @@
   "received_at_utc": "2026-12-07T22:58:10Z",
   "source": "SOLAR1",
   "bz_gsm_nt": 2.12,
+  "by_gsm_nt": -3.41,
   "quality": 0,
   "is_simulated": false,
   "run_id": null

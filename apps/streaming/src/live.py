@@ -39,7 +39,7 @@ def current_block(now):
 def archived_measurements(spark, archive_path, since):
     """The archived measurements of the days from since (a UTC time) on."""
     try:
-        stored = spark.read.parquet(archive_path)
+        stored = spark.read.schema(archive.STORED_COLUMNS).parquet(archive_path)
     except AnalysisException:  # nothing has been archived yet
         return forecast.measurement_frame(spark, [])
     return stored.where(F.col("date") >= F.lit(since.date()))
@@ -140,10 +140,10 @@ def publish_all(blocks, runs, now):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("py4j").setLevel(logging.WARNING)
-    model_path = Path(os.environ.get("MODEL_PATH", "models/kp-g1-v1"))
+    model_path = Path(os.environ.get("MODEL_PATH", "models/kp-g1-v3"))
     if not (model_path / "selection.json").is_file():  # check before the slow Spark start
         raise SystemExit(f"No model in {model_path}. Build it with the ML flow, "
-                         "see infrastructure/docker/README.md.")
+                         "see infrastructure/docker/README.md#kp-g1-v3.")
     spark = (
         SparkSession.builder.appName("solar wind stream")
         .master(os.environ.get("SPARK_MASTER", "local[2]"))

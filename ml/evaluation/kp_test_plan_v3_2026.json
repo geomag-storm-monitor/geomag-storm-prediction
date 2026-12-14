@@ -1,0 +1,60 @@
+{
+  "test": "one-time test of kp-g1-v3 on January-October 2026",
+  "issue": 44,
+  "fixed_before_results_utc": "2026-12-14T15:07:29Z",
+  "note": "Fixed before any Kp label of 2026 was read. The test runs once; its result does not change the model, the threshold or the coverage rule. A fix found from it becomes a new model version, judged on data after this period.",
+  "amendments": [
+    {
+      "date_utc": "2026-12-14T15:14:52Z",
+      "reason": "A dry run with random Kp labels (no 2026 label read) showed SWiPS L3 empty from 19 July, as the #42 source survey reports: only 26% of SOLAR1 blocks had a forecast.",
+      "change": "SOLAR1 plasma falls back to SWiPS L2 uncorrected values where L3 is empty, as in the #42 comparison, and SOLAR1 results are reported for the L3 and L2 periods separately. Decided by the team before the test.",
+      "unchanged": "The model, threshold, coverage rule, OMNI part, periods and metrics."
+    }
+  ],
+  "model": {
+    "version": "kp-g1-v3",
+    "path": "models/kp-g1-v3",
+    "selection_sha256": "fdc52ab7920e525096bfbf3dd6cfee9ff36ea6ef64dc3e34d5881aab48a2a66c",
+    "pipeline_sha256": "c1dafc262a9381ae871ca60fe375fb355513a49cffdb6e3f478ae9c105bf39a7",
+    "pipeline_hash": "sha256 over the sorted relative paths and sha256 of every pipeline file except .crc and _SUCCESS",
+    "threshold_and_coverage_rule": "read from selection.json, never changed here"
+  },
+  "label": "GFZ definitive Kp of [t, t + 3 h) >= 14 thirds (5-), data/raw/kp-gfz/Kp_def2026.wdc; blocks without a GFZ record are left out and counted",
+  "features": "kp-features-v3 from packages/features/src/kp.py, the same code as training and the live forecast",
+  "sources": {
+    "omni": {
+      "role": "main test: the same source as training",
+      "data": "NASA OMNI HRO 1-min 2026 (definitive, Wind), cached with python -m ml.training.omni_sources --test-period --first-year 2025 --last-year 2026 --output data/processed/omni-1min-test (trailing shift median)",
+      "forecast_times_utc": ["2026-01-01T00:00:00Z", "2026-10-29T00:00:00Z"]
+    },
+    "solar1": {
+      "role": "the live source of the app, as science data: does the model transfer from Wind to SOLAR1",
+      "data": "NOAA SWFO SOLAR1 MAG L3 science b_gsm_min (minutes with any bad second dropped) and SWiPS L3 proton speed and density (values <= 0 dropped); in minutes without L3 speed and density, SWiPS L2 uncorrected proton speed and density (values <= 0 dropped, undocumented flags not applied); readers of ml/evaluation/compare_l1_sources.py",
+      "forecast_times_utc": ["2026-06-09T03:00:00Z", "2026-10-29T00:00:00Z"],
+      "periods_utc": {
+        "l3": ["2026-06-09T03:00:00Z", "2026-07-19T00:00:00Z"],
+        "l2_uncorrected": ["2026-07-19T00:00:00Z", "2026-10-29T00:00:00Z"]
+      }
+    },
+    "range_note": "Forecast times t in [start, end). The end follows the last OMNI and SOLAR1 files (28 October 2026); the SOLAR1 start is its first complete window (9 June 00:00-03:00)."
+  },
+  "metrics": {
+    "per_source": [
+      "average precision (PR-AUC), no-skill average precision (event rate) and Brier score on blocks with a forecast",
+      "reliability in 10 probability bins",
+      "alert metrics at the frozen threshold: false alert blocks per 30 days, precision, recall, F1, episode recall, onset recall, forecast coverage, G1+ blocks without a forecast",
+      "the acceptance criteria of kp_model_plan_v3.json, reported as met or not"
+    ],
+    "solar1_periods": "SOLAR1 and the same-block comparison are also reported for the L3 and the L2 period separately",
+    "same_blocks": "OMNI and SOLAR1 on the blocks where both have a forecast: the same metrics and the agreement of the 8 features (correlation, median SOLAR1/OMNI ratio)",
+    "episodes": "every G1+ episode of the OMNI period: start, largest Kp, largest probability, alerted, onset alerted",
+    "days": "length of the forecast period in days, (end - start) / 24 h"
+  },
+  "caveats": [
+    "OMNI 2026 is definitive data, so the OMNI result measures the model, not the live system with its delays and gaps.",
+    "SOLAR1 L3 science files are not the NOAA real-time stream the app reads; SWiPS density differs from Wind (see docs/data/kp-source-survey.md).",
+    "SWiPS L2 uncorrected density is about 22% below Wind on average; the L2 period shows how such a bias affects the model.",
+    "About ten months of one solar cycle phase; the event count is small and the result has wide uncertainty.",
+    "Cycle 25 was seen when the features were chosen in #45; 2026 was not."
+  ]
+}

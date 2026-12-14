@@ -8,7 +8,7 @@ import json
 import sys
 
 from pyspark.sql import functions as F
-from pyspark.sql.types import BooleanType, StringType, StructField, StructType
+from pyspark.sql.types import BooleanType, DateType, StringType, StructField, StructType
 
 from apps.streaming.src.forecast import MEASUREMENT_COLUMNS
 from packages.contracts.src import messages
@@ -19,6 +19,9 @@ ARCHIVE_COLUMNS = StructType([
     StructField("kind", StringType()),
     *MEASUREMENT_COLUMNS.fields,
 ])
+# The archive as stored, with its day folders. Reading with this schema gives files written
+# before a column was added (by_gsm_nt, #44) that column as null instead of failing.
+STORED_COLUMNS = StructType([*ARCHIVE_COLUMNS.fields, StructField("date", DateType())])
 
 
 def is_valid(value):

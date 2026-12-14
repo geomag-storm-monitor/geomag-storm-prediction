@@ -45,7 +45,7 @@ class Collector:
             log.error("%s: download failed: %s", kind, error)
             return None
         received = self.now()
-        batch, rejected = noaa.normalize(records, kind, received.strftime(messages.TIME_FORMAT))
+        batch, rejected, missing = noaa.normalize(records, kind, received.strftime(messages.TIME_FORMAT))
         new, published = 0, self.published[kind]
         for message in batch:
             if message["event_id"] in published:
@@ -58,6 +58,8 @@ class Collector:
             published[message["event_id"]] = message["measurement_time_utc"]
             new += 1
         log.info("%s: %d new of %d active records, %d rejected", kind, new, len(batch), rejected)
+        for field, count in sorted(missing.items()):
+            log.warning("%s: %d records without the NOAA field of %s, sent as null", kind, count, field)
         self._check_freshness(kind, batch, received)
         self._forget_old(kind, batch, received)
         return new

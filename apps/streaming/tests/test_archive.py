@@ -54,13 +54,31 @@ class ArchiveTest(unittest.TestCase):
                 row = found[message["event_id"]]
                 for field in ("schema_version", "kind", "source", "quality", "is_simulated", "run_id"):
                     self.assertEqual(row[field], message[field], field)
-                for field in ("bz_gsm_nt", "speed_km_s", "density_cm3"):
+                for field in ("bz_gsm_nt", "by_gsm_nt", "speed_km_s", "density_cm3"):
                     self.assertEqual(row[field], message.get(field), field)
                 self.assertEqual(str(row["date"]), message["measurement_time_utc"][:10])
             # The live example mag message was measured at 22:56 and received at 22:58.
             block = datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)
             inputs = forecast.input_measurements(stored, block)
             self.assertEqual(sorted(row.kind for row in inputs.collect()), ["mag", "plasma"])
+
+    def test_files_from_before_by_are_read_with_null_by(self):
+        from apps.streaming.src import live
+
+        old = {key: value for key, value in example("measurement_mag").items() if key != "by_gsm_nt"}
+        new = example("measurement_plasma")
+        with TemporaryDirectory() as folder:
+            path = f"{folder}/archive"
+            # A file written before the column existed, then one with it.
+            (archive.archive_rows(self.records(json.dumps(old))).drop("by_gsm_nt")
+             .write.partitionBy("date").parquet(path))
+            (archive.archive_rows(self.records(json.dumps(new)))
+             .write.mode("append").partitionBy("date").parquet(path))
+            since = datetime(2026, 12, 1, tzinfo=timezone.utc)
+            found = {row.event_id: row for row in live.archived_measurements(self.spark, path, since).collect()}
+            self.assertEqual(set(found), {old["event_id"], new["event_id"]})
+            self.assertIsNone(found[old["event_id"]]["by_gsm_nt"])
+            self.assertEqual(found[old["event_id"]]["bz_gsm_nt"], old["bz_gsm_nt"])
 
 
 if __name__ == "__main__":

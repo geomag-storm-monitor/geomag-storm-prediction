@@ -48,6 +48,23 @@ To repeat a step, delete its output and the outputs of the steps after it:
 
 Deleting the manifest removes the pinned input versions; a new download may select newer NOAA files.
 
+## kp-g1-v3
+
+The streaming service uses `kp-g1-v3` (#44), built from NASA OMNI 1-min and GFZ Kp of 1998-2025 by a separate job. It needs the raw files listed in [data/README.md](../../data/README.md):
+
+```powershell
+docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v3
+```
+
+| Step | Output |
+|---|---|
+| OMNI cache (trailing shift median) | `data/processed/omni-1min/` |
+| Table | `data/processed/kp-table-v3/` |
+| Candidate comparison | `data/processed/kp-model-v3-validation/` |
+| Training | `models/kp-g1-v3/` |
+
+Steps whose output exists are skipped, so delete an output and those after it to repeat a step. The table step refuses a cache built with another shift method. Results and the one-time 2026 test: [kp-classifier-v3.md](../../docs/data/kp-classifier-v3.md).
+
 ## Differences from the documented results
 
 Spark runs in local mode here, not on the two-executor cluster described in `docs/data/kp-classifier.md`, so small numeric differences are possible.

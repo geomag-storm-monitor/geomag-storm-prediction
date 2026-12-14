@@ -1,0 +1,92 @@
+{
+  "version": "kp-g1-v3",
+  "issue": 44,
+  "fixed_before_results_utc": "2026-12-14T14:04:28Z",
+  "approved": "Approved by the team on 2026-12-14 before any training run of this plan.",
+  "amendments": [
+    {
+      "date_utc": "2026-12-14",
+      "reason": "Review of #45 (PR #46), after the first validation run of this plan and before the 2026 test.",
+      "changes": [
+        "The OMNI cache uses a trailing 61-minute median of the bow-shock shift instead of a centred one, so no later record decides the minute of a value. The #45 checks found the same scores for both (docs/data/kp-feature-importance.md).",
+        "The coverage rule also needs 60 minutes with Bz, By and speed together (newell_minutes; these minutes have Ey) and 60 minutes with density and speed together (pressure_minutes). In 1998-2025 this removes 43 blocks that met the old rule."
+      ],
+      "unchanged": "Features, folds, candidates, selection rule, threshold rule and acceptance criteria. The table and the model are rebuilt and the selection and threshold are rerun with this rule; the results of the first run are kept in the docs for comparison."
+    }
+  ],
+  "table": {
+    "schema_version": "kp-training-v3",
+    "path": "data/processed/kp-table-v3/training.parquet",
+    "feature_version": "kp-features-v3",
+    "period_utc": ["1998-01-01T03:00:00Z", "2026-01-01T00:00:00Z"],
+    "label": "label_g1_plus: GFZ definitive Kp of [t, t + 3 h) >= 14 thirds (5-)",
+    "note": "2026 is the one-time test of step 10 and is never read by this plan."
+  },
+  "inputs": {
+    "ordered_features": [
+      "newell_mean", "newell_last60_mean", "pressure_max_npa", "doy_cos",
+      "speed_max_km_s", "ey_max_mv_m", "ut_cos", "ey_mean_mv_m",
+      "bz_minutes", "plasma_minutes"
+    ],
+    "note": "The 8 features chosen in #45 plus the minute counts; #45 always kept Bz and plasma coverage in the model.",
+    "imputation": "Spark Imputer, median of the training rows, per feature"
+  },
+  "coverage_rule": {
+    "minimum_bz_minutes": 60,
+    "minimum_plasma_minutes": 60,
+    "minimum_newell_minutes": 60,
+    "minimum_pressure_minutes": 60,
+    "note": "Blocks below the rule get status insufficient_data. They are not trained on, but they stay in every evaluation: they lower coverage and a G1+ block among them counts as missed."
+  },
+  "folds": {
+    "kind": "expanding forward folds; training always ends before validation",
+    "gap_hours": 24,
+    "gap_note": "Training rows of the 24 hours before the validation start are dropped, so one storm does not span training and validation.",
+    "list": [
+      {"name": "A", "train_start_utc": "1998-01-01T00:00:00Z", "validation_start_utc": "2008-12-01T00:00:00Z", "validation_end_utc": "2014-01-01T00:00:00Z"},
+      {"name": "B", "train_start_utc": "1998-01-01T00:00:00Z", "validation_start_utc": "2014-01-01T00:00:00Z", "validation_end_utc": "2019-12-01T00:00:00Z"},
+      {"name": "C", "train_start_utc": "1998-01-01T00:00:00Z", "validation_start_utc": "2019-12-01T00:00:00Z", "validation_end_utc": "2026-01-01T00:00:00Z"}
+    ],
+    "caveat": "Cycle 25 (fold C) was seen when the 8 features were chosen in #45; its result is marked as slightly optimistic."
+  },
+  "candidates": {
+    "logistic_regression": {"regParam": [0.0, 0.01, 0.1], "standardization": true, "maxIter": 100},
+    "gbt": {"maxDepth": [3, 4], "maxIter": [50, 100], "stepSize": 0.1},
+    "class_weights": "none, so the probabilities stay calibrated",
+    "other_parameters": "Spark defaults",
+    "seed": 44,
+    "count": 7
+  },
+  "model_choice": {
+    "score": "mean validation average precision (PR-AUC) over folds A, B and C",
+    "simpler_model_average_precision_tolerance": 0.01,
+    "simpler_model_fold_tolerance": 0.02,
+    "simplicity_order": "logistic regression before GBT; then fewer trees and smaller depth",
+    "rule": "The simplest candidate within both tolerances of the best one wins."
+  },
+  "alert_policy": {
+    "threshold_from": "validation predictions of the chosen candidate pooled over folds A, B and C",
+    "threshold_grid": "unique of geomspace(0.001, 0.1, 45) and linspace(0.1, 1, 91), as in v1",
+    "acceptance": {
+      "max_false_alert_blocks_per_30_days": 8,
+      "min_episode_recall": 0.4,
+      "min_onset_recall": 0.25,
+      "min_forecast_coverage": 0.6
+    },
+    "selection": "Among thresholds that meet the acceptance, the highest onset recall, then episode recall, then F1. Without any, the report says so and the best threshold within the false-alert limit is used."
+  },
+  "final_model": {
+    "training": "the chosen candidate refit on all rows of 1998 to 2025 that meet the coverage rule",
+    "output": "models/kp-g1-v3/ with pipeline/ and selection.json (feature version, ordered inputs, threshold, coverage rule, fold results)"
+  },
+  "metrics": {
+    "per_fold_and_pooled": [
+      "average_precision", "brier", "reliability", "precision", "recall", "f1",
+      "positive_blocks", "episodes", "episode_recall", "onset_recall",
+      "false_alert_blocks_per_30_days", "forecast_coverage"
+    ],
+    "reference": "no-skill average precision equal to the share of G1+ blocks",
+    "definitions": "ml/evaluation/kp_metrics.py; an episode is a run of consecutive G1+ blocks, its onset is the first block"
+  },
+  "test_2026": "Step 10, read once with the frozen model: OMNI inputs for January to October 2026 and separately SOLAR1 inputs for June to October 2026. The result does not change the model."
+}

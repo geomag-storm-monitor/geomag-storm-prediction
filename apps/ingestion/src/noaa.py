@@ -19,7 +19,7 @@ DOWNLOAD_ERRORS = (OSError, http.client.HTTPException, EOFError, zlib.error, Val
 
 # For each kind of message: contract field -> NOAA field.
 NOAA_FIELDS = {
-    "mag": {"bz_gsm_nt": "bz_gsm"},
+    "mag": {"bz_gsm_nt": "bz_gsm", "by_gsm_nt": "by_gsm"},
     "plasma": {"speed_km_s": "proton_speed", "density_cm3": "proton_density"},
 }
 
@@ -62,19 +62,31 @@ def to_message(record, kind, received_at_utc):
         "run_id": None,
     }
     for field, noaa_field in NOAA_FIELDS[kind].items():
-        message[field] = record[noaa_field]
+        if noaa_field in record or field not in messages.OPTIONAL_VALUE_FIELDS:
+            message[field] = record[noaa_field]
+        else:  # a missing optional NOAA field (By) is null; the other values stay
+            message[field] = None
     messages.validate_measurement(message)
     return message
 
 
+def missing_optional_fields(record, kind):
+    """Contract fields of optional values whose NOAA field is absent from the record."""
+    return [field for field, noaa_field in NOAA_FIELDS[kind].items()
+            if field in messages.OPTIONAL_VALUE_FIELDS and noaa_field not in record]
+
+
 def normalize(records, kind, received_at_utc):
-    """Return the messages of active records, oldest first, and the number of malformed records."""
-    result, rejected = [], 0
+    """Return the messages of active records, oldest first, the number of malformed records,
+    and per optional contract field the number of messages whose NOAA field was absent."""
+    result, rejected, missing = [], 0, {}
     for record in records:
         try:
             if record["active"] is True:
                 result.append(to_message(record, kind, received_at_utc))
+                for field in missing_optional_fields(record, kind):
+                    missing[field] = missing.get(field, 0) + 1
         except (KeyError, TypeError, ValueError):
             rejected += 1
     result.sort(key=lambda message: message["measurement_time_utc"])
-    return result, rejected
+    return result, rejected, missing

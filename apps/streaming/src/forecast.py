@@ -1,10 +1,13 @@
 """Compute one forecast-v1 message from measurements. Kafka is not used here.
 
 The forecast for the block [t, t+3h) uses measurements from [t-3h, t) that were received
-no later than t. The features come from the same functions as the training data.
+no later than t. The features come from the same functions as the training data. Two models
+are supported, told apart by the feature_version of their selection.json: kp-g1-v1
+(kp-features-v2) and kp-g1-v3 (kp-features-v3, the default since #44).
 """
 
 import json
+import math
 from datetime import datetime, timezone
 
 from pyspark.ml import PipelineModel
@@ -15,9 +18,11 @@ from pyspark.sql.types import (
 )
 
 from packages.contracts.src import messages
-from packages.contracts.src.kp import BLOCK, MINUTE_VALUES, MODEL_FEATURE_VERSION
-from packages.features.src.kp import summarize_bz, summarize_minutes
+from packages.contracts.src.kp import BLOCK, FEATURE_VERSION_V3, MODEL_FEATURE_VERSION
+from packages.features.src.kp import features_v3, summarize_bz, summarize_minutes
 
+# Every value of a measurement message: Bz and By (mag), speed and density (plasma).
+VALUE_COLUMNS = tuple(field for fields in messages.VALUE_FIELDS.values() for field in fields)
 # The fields of a measurement message that the forecast needs.
 MEASUREMENT_COLUMNS = StructType([
     StructField("event_id", StringType()),
@@ -25,7 +30,7 @@ MEASUREMENT_COLUMNS = StructType([
     StructField("received_at_utc", TimestampType()),
     StructField("source", StringType()),
     StructField("quality", LongType()),
-    *[StructField(name, DoubleType()) for name in MINUTE_VALUES],
+    *[StructField(name, DoubleType()) for name in VALUE_COLUMNS],
     StructField("is_simulated", BooleanType()),
     StructField("run_id", StringType()),
 ])
@@ -39,7 +44,7 @@ def measurement_frame(spark, batch):
             return None
         if field.endswith("_utc"):
             return datetime.strptime(found, messages.TIME_FORMAT).replace(tzinfo=timezone.utc)
-        return float(found) if field in MINUTE_VALUES else found
+        return float(found) if field in VALUE_COLUMNS else found
 
     rows = [tuple(value(message, field) for field in MEASUREMENT_COLUMNS.names) for message in batch]
     return spark.createDataFrame(rows, MEASUREMENT_COLUMNS)
@@ -48,8 +53,12 @@ def measurement_frame(spark, batch):
 def load_model(directory):
     """Return the frozen pipeline and its selection record."""
     selection = json.loads((directory / "selection.json").read_text(encoding="utf-8"))
-    if selection["feature_version"] != MODEL_FEATURE_VERSION:
+    if selection["feature_version"] not in (MODEL_FEATURE_VERSION, FEATURE_VERSION_V3):
         raise ValueError(f"The model expects features {selection['feature_version']}")
+    if selection["feature_version"] == FEATURE_VERSION_V3:
+        unknown = set(coverage_minimums(selection)) - set(messages.FEATURE_COUNTS_V3)
+        if unknown:
+            raise ValueError(f"The coverage rule names unknown counts: {sorted(unknown)}")
     return PipelineModel.load((directory.resolve() / "pipeline").as_uri()), selection
 
 
@@ -71,7 +80,44 @@ def input_measurements(measurements, forecast_time, run_id=None):
     )
 
 
-def compute_features(inputs):
+def compute_features(inputs, forecast_time, feature_version=MODEL_FEATURE_VERSION):
+    """Return the features of one block as training had them."""
+    if feature_version == FEATURE_VERSION_V3:
+        return compute_features_v3(inputs, forecast_time)
+    return compute_features_v2(inputs)
+
+
+def compute_features_v3(inputs, forecast_time):
+    """kp-features-v3 of the block starting at forecast_time. Without data the counts are 0,
+    the measurement features None and the calendar features those of forecast_time, as in the
+    kp-training-v3 table."""
+    rows = features_v3(inputs).drop("forecast_time_utc").collect()  # at most one block
+    found = rows[0].asDict() if rows else {}
+    counts, values = messages.FORECAST_FEATURES[FEATURE_VERSION_V3]
+    features = {name: found.get(name) for name in values}
+    features.update({name: int(found.get(name) or 0) for name in counts})
+    if not rows:  # Spark gives no row for a window without measurements
+        features["doy_cos"] = math.cos(2 * math.pi * forecast_time.timetuple().tm_yday / 365.25)
+        features["ut_cos"] = math.cos(2 * math.pi * forecast_time.hour / 24)
+    return features
+
+
+def coverage_minimums(selection):
+    """{count: minimum minutes} of a kp-features-v3 model's coverage rule."""
+    return {key.removeprefix("minimum_"): value for key, value in selection["coverage_rule"].items()
+            if key.startswith("minimum_")}
+
+
+def covered(features, selection):
+    """Whether the block meets the model's coverage rule."""
+    if selection["feature_version"] == FEATURE_VERSION_V3:
+        return all(features[name] >= minimum for name, minimum in coverage_minimums(selection).items())
+    policy = selection["validation_policy_metrics"]
+    return (features["bz_minutes"] >= policy["minimum_bz_minutes"]
+            and features["bz_recent_60_minutes"] >= policy["minimum_recent_bz_minutes"])
+
+
+def compute_features_v2(inputs):
     """Return the 10 features of one block as training had them: without data, a count of
     valid minutes is 0 and every other value is None."""
     found = {}
@@ -84,31 +130,46 @@ def compute_features(inputs):
     return features
 
 
-def predict(spark, model, features, ordered_features):
-    """Return the model's probability of G1+ for one set of features."""
-    schema = StructType([
-        StructField(name, LongType() if name in messages.FEATURE_COUNTS else DoubleType())
-        for name in ordered_features
-    ])
-    row = spark.createDataFrame([tuple(features[name] for name in ordered_features)], schema)
+def predict(spark, model, features, ordered_features, feature_version=MODEL_FEATURE_VERSION):
+    """Return the model's probability of G1+ for one set of features.
+
+    kp-g1-v1 was trained with whole-number counts, kp-g1-v3 with every input as a double.
+    """
+    def kind(name):
+        if feature_version == MODEL_FEATURE_VERSION and name in messages.FEATURE_COUNTS:
+            return LongType()
+        return DoubleType()
+
+    def value(name):
+        found = features[name]
+        return found if found is None or isinstance(kind(name), LongType) else float(found)
+
+    schema = StructType([StructField(name, kind(name)) for name in ordered_features])
+    row = spark.createDataFrame([tuple(value(name) for name in ordered_features)], schema)
     return model.transform(row).select(vector_to_array("probability")[1]).first()[0]
+
+
+def message_features(features, feature_version):
+    if feature_version == FEATURE_VERSION_V3:
+        return dict(features)
+    # The message needs a whole number here; the model gets None, as in training.
+    return {**features, "bz_negative_minutes": features["bz_negative_minutes"] or 0}
 
 
 def forecast_message(spark, model, selection, measurements, forecast_time, issued_at, run_id=None):
     """Return the forecast-v1 message for the block starting at forecast_time (aware UTC)."""
     inputs = input_measurements(measurements, forecast_time, run_id).cache()
     try:
-        features = compute_features(inputs)
+        features = compute_features(inputs, forecast_time, selection["feature_version"])
         sources = sorted(row.source for row in inputs.select("source").distinct().collect())
     finally:
         inputs.unpersist()
 
-    policy = selection["validation_policy_metrics"]
-    threshold = policy["probability_threshold"]
+    threshold = selection["validation_policy_metrics"]["probability_threshold"]
     probability = None
-    if (features["bz_minutes"] >= policy["minimum_bz_minutes"]
-            and features["bz_recent_60_minutes"] >= policy["minimum_recent_bz_minutes"]):
-        probability = predict(spark, model, features, selection["ordered_features"])
+    if covered(features, selection):
+        probability = predict(spark, model, features, selection["ordered_features"],
+                              selection["feature_version"])
 
     start = forecast_time.strftime(messages.TIME_FORMAT)
     message = {
@@ -123,8 +184,7 @@ def forecast_message(spark, model, selection, measurements, forecast_time, issue
         "above_threshold": None if probability is None else probability >= threshold,
         "model_version": selection["model_version"],
         "feature_version": selection["feature_version"],
-        # The message needs a whole number here; the model gets None, as in training.
-        "features": {**features, "bz_negative_minutes": features["bz_negative_minutes"] or 0},
+        "features": message_features(features, selection["feature_version"]),
         "sources": [messages.SIMULATOR_SOURCE] if run_id else sources,
         "is_simulated": run_id is not None,
         "run_id": run_id,

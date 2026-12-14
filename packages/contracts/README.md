@@ -35,11 +35,14 @@ Magnetic field and plasma values have separate messages because their measuremen
 | `received_at_utc` | Time the project first received it |
 | `source` | Spacecraft name from NOAA, or `simulator` |
 | `bz_gsm_nt` | `mag` only: Bz in GSM coordinates, nT |
+| `by_gsm_nt` | `mag` only: By in GSM coordinates, nT; added later, see below |
 | `speed_km_s` | `plasma` only: proton speed, km/s |
 | `density_cm3` | `plasma` only: proton density, cm⁻³ |
 | `quality` | NOAA `overall_quality` unchanged; `null` for simulated data |
 | `is_simulated` | `true` only for simulator data |
 | `run_id` | Simulation run identifier; `null` for real data |
+
+`by_gsm_nt` was added to `measurement-v1` for the coupling features of `kp-g1-v3` (#44) without a new schema version, because the change only adds an optional value. Producers always send it, as `null` when the value is missing. A `mag` message written before the addition has no `by_gsm_nt` field; it is still valid, and consumers read the missing field as `null`. Every other field stays required.
 
 ## Forecast (`forecast-v1`)
 
@@ -54,15 +57,24 @@ Magnetic field and plasma values have separate messages because their measuremen
 | `threshold` | Frozen probability threshold of the model |
 | `above_threshold` | `probability_g1_plus >= threshold`, or `null` |
 | `model_version`, `feature_version` | Versions from the model's `selection.json` |
-| `features` | The 10 inputs from `[t−3h, t)`, including valid minute counts |
+| `features` | The model inputs from `[t−3h, t)` and valid minute counts; the fields follow `feature_version` (below) |
 | `sources` | Distinct sources of the inputs; may be empty only without a forecast |
 | `is_simulated`, `run_id` | Same meaning as in measurements |
+
+`features` holds exactly the fields of the message's `feature_version` ([src/messages.py](src/messages.py)). Counts are whole minutes from 0 to 180 (60 for `bz_recent_60_minutes`); other values may be `null`. `bz_minutes` is in both versions.
+
+| `feature_version` | Model | `features` |
+|---|---|---|
+| `kp-features-v2` | `kp-g1-v1` | `bz_gsm_mean_nt`, `speed_mean_km_s`, `density_mean_cm3`, `bz_min_nt`, `bz_recent_60_mean_nt`, `bz_minutes`, `speed_minutes`, `density_minutes`, `bz_negative_minutes`, `bz_recent_60_minutes` |
+| `kp-features-v3` | `kp-g1-v3` | `newell_mean`, `newell_last60_mean`, `pressure_max_npa`, `doy_cos`, `speed_max_km_s`, `ey_max_mv_m`, `ut_cos`, `ey_mean_mv_m`, `bz_minutes`, `plasma_minutes`, `newell_minutes`, `pressure_minutes` |
+
+The `kp-features-v3` fields were added on 2026-12-14 (#44) without a new schema version: a `forecast-v1` message with `kp-features-v2` stays valid, and readers that use only the common fields, such as `bz_minutes`, need no change. [Example](examples/forecast_kp_g1_v3.json)
 
 ## Producer rules
 
 - Ingestion reads NOAA SWPC [magnetometer](https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json) and [wind](https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json) files and publishes only records with `active: true`. Several spacecraft can report the same minute.
 - The files repeat recent history on every download. Publish the first received version of an `event_id` and skip later ones, so `received_at_utc` stays the first receipt time.
-- NOAA fields map as follows: `bz_gsm` to `bz_gsm_nt`, `proton_speed` to `speed_km_s`, `proton_density` to `density_cm3`.
+- NOAA fields map as follows: `bz_gsm` to `bz_gsm_nt`, `by_gsm` to `by_gsm_nt`, `proton_speed` to `speed_km_s`, `proton_density` to `density_cm3`.
 
 ## Consumer rules
 

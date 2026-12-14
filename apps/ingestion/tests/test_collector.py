@@ -11,9 +11,9 @@ NOW = datetime(2026, 12, 8, 13, 40, tzinfo=timezone.utc)
 
 
 # Hand-written records with the shape of the NOAA files; the values are test values.
-def mag(time_tag, bz=1.18):
+def mag(time_tag, bz=1.18, by=-2.5):
     return {"time_tag": time_tag, "active": True, "source": "SOLAR1", "bz_gsm": bz,
-            "overall_quality": 0}
+            "by_gsm": by, "overall_quality": 0}
 
 
 def collector(publish, fetch, urls=None):
@@ -62,6 +62,16 @@ class CollectorTest(unittest.TestCase):
         running = collector(lambda message: None, fetch, {"plasma": "bad", "mag": "ok"})
         with self.assertLogs("ingestion", "ERROR"):
             self.assertEqual(running.poll(), {"plasma": None, "mag": 1})
+
+    def test_a_record_without_by_is_published_and_reported(self):
+        record = mag("2026-12-08T13:38:00")
+        del record["by_gsm"]
+        sent = []
+        running = collector(sent.append, lambda url: [record])
+        with self.assertLogs("ingestion", "WARNING") as logs:
+            self.assertEqual(running.poll(), {"mag": 1})
+        self.assertEqual((sent[0]["bz_gsm_nt"], sent[0]["by_gsm_nt"]), (1.18, None))
+        self.assertIn("by_gsm_nt", logs.output[0])
 
     def test_stale_data_is_reported(self):
         running = collector(lambda message: None, lambda url: [mag("2026-12-08T12:00:00")])

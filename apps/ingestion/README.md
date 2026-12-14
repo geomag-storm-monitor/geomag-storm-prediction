@@ -45,7 +45,7 @@ The Kafka address is `127.0.0.1:9092`, changed with `KAFKA_BOOTSTRAP_SERVERS` or
 - The published identifiers are held in memory. After a restart the whole file, about one day, is published again with a new `received_at_utc`, so consumers keep the first row per `event_id`.
 - A failed download is logged and repeated up to `--attempts` times per poll. The other file is still processed.
 - A message counts as published only after Kafka confirms it within `--delivery-timeout` seconds. A failure stops that file for the poll; the unsent messages are tried again in the next one. A late delivery can then appear twice with the same `event_id`.
-- Malformed records are counted in the log. Missing values stay `null`. A warning reports data older than `--stale-after` minutes.
+- Malformed records are counted in the log. Missing values stay `null`. A record without the `by_gsm` field is not malformed: its By is sent as `null`, its Bz is kept, and a warning counts such records per poll. A warning reports data older than `--stale-after` minutes.
 
 ## Check
 

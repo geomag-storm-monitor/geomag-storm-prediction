@@ -2,13 +2,13 @@
 
 Publishes synthetic solar wind to `solarwind.measurements.v1`, marked `is_simulated: true` with `source: "simulator"` and a `run_id`. [Streaming](../streaming/README.md) forecasts each complete run.
 
-| Scenario | Data | Forecast of `kp-g1-v1` |
-|---|---|---|
-| `quiet` | Bz near +1 nT, 400 km/s, 5 cm⁻³ | about 0.3%, below the threshold |
-| `storm` | Bz near −15 nT, 650 km/s, 15 cm⁻³ | about 99%, above the threshold |
-| `gap` | Quiet values that stop 90 minutes before the block | `insufficient_data` |
+| Scenario | Data | Forecast of `kp-g1-v3` | Forecast of `kp-g1-v1` |
+|---|---|---|---|
+| `quiet` | Bz near +1 nT, By near +2 nT, 400 km/s, 5 cm⁻³ | about 0.13%, below the threshold | about 0.3%, below the threshold |
+| `storm` | Bz near −15 nT, By near −6 nT, 650 km/s, 15 cm⁻³ | above 99.9%, above the threshold | about 99%, above the threshold |
+| `gap` | Quiet values in the first 50 minutes of the window only (they stop 130 minutes before the block) | `insufficient_data` | `insufficient_data` |
 
-The forecasts were computed on 2026-12-09 with seeds 0 to 2. They show how this model reacts to these made-up values, not how well it predicts storms.
+The `kp-g1-v3` forecasts were computed on 2026-12-14 with seeds 0 to 2 in the local Compose stack, those of `kp-g1-v1` on 2026-12-09 (when `gap` stopped 90 minutes before the block). They show how each model reacts to these made-up values, not how well it predicts storms. `kp-g1-v3` needs 60 minutes with Bz, By and speed and 60 with density and speed anywhere in the window, so the gap leaves only 50.
 
 A run is published at once and covers the 3 hours before the current 3-hour UTC block, plus the block's first minute. Its times are constructed: each measurement counts as received one minute after it was taken. The same scenario, block, run ID, and seed give the same messages.
 
@@ -19,6 +19,8 @@ With the [local services](../../infrastructure/compose/README.md) running, publi
 ```powershell
 docker compose -f infrastructure/compose/compose.yaml run --rm simulator storm
 ```
+
+`up --build` does not rebuild this image, because `up` does not start the simulator. After changing the simulator, rebuild it with `docker compose -f infrastructure/compose/compose.yaml build simulator`; an image built before By was added sends no `by_gsm_nt`, and `kp-g1-v3` then gives `insufficient_data`.
 
 Or from the repository root with a virtual environment in `.venv`:
 
