@@ -30,6 +30,9 @@ def table(start, end, seed=3):
     frame["newell_mean"] = driver + rng.normal(scale=0.5, size=n)
     frame["bz_minutes"] = np.where(rng.random(n) < 0.05, 10, 180)
     frame["plasma_minutes"] = 180
+    frame["newell_minutes"] = np.minimum(frame["bz_minutes"], 180)
+    frame["pressure_minutes"] = 180
+    frame.loc[rng.random(n) < 0.03, "newell_minutes"] = 40  # Bz without By in most minutes
     frame.loc[rng.random(n) < 0.02, "ey_mean_mv_m"] = np.nan
     frame["label_g1_plus"] = (driver > 1.6).astype(int)
     frame["kp_thirds"] = np.where(frame["label_g1_plus"] == 1, 15, 6)
@@ -85,6 +88,17 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(last_train, pd.Timestamp("2011-12-30T21:00Z"))
         self.assertFalse(train[0])  # below the coverage rule
         self.assertEqual(frame["forecast_time_utc"][validation].min(), pd.Timestamp("2012-01-01T00:00Z"))
+
+    def test_the_coverage_rule_needs_joint_minutes(self):
+        frame = table("2011-12-25", "2012-01-03")
+        frame.loc[0, ["bz_minutes", "plasma_minutes", "newell_minutes", "pressure_minutes"]] = [180, 180, 59, 180]
+        frame.loc[1, ["bz_minutes", "plasma_minutes", "newell_minutes", "pressure_minutes"]] = [180, 180, 180, 59]
+        frame.loc[2, ["bz_minutes", "plasma_minutes", "newell_minutes", "pressure_minutes"]] = [60, 60, 60, 60]
+        self.assertEqual(list(v3.covered(frame, PLAN)[:3]), [False, False, True])
+        plan = copy.deepcopy(PLAN)
+        plan["coverage_rule"]["minimum_by_minutes"] = 60
+        with self.assertRaises(ValueError):
+            v3.check_plan(plan)
 
     def test_a_simpler_model_wins_within_both_tolerances(self):
         rows = [row("lr", 0.702, (0.70, 0.695, 0.711), regParam=0.01),

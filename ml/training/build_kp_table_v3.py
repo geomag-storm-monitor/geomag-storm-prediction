@@ -27,14 +27,15 @@ import numpy as np
 from ml.training.kp_sources import read_gfz_wdc
 from ml.training.omni_sources import epoch_minute, load_minutes
 from packages.contracts.src.kp import (
-    BLOCK, BLOCK_HOURS, COUNTS_V3, COUPLING_MINUTE_VALUES, FEATURE_VERSION_V3, G1_KP_THIRDS,
+    BLOCK, BLOCK_HOURS, COUNTS_V3, COUPLING_MINUTE_VALUES, FEATURE_VERSION_V3, G1_KP_THIRDS, JOINT_COUNTS_V3,
     TRAINING_COLUMNS_V3, TRAINING_SCHEMA_V3,
 )
 from packages.features.src.kp import add_calendar, summarize_coupling
 
 TEST_START = datetime(2026, 1, 1, tzinfo=UTC)
+SHIFT_METHOD = "trailing"  # amendment of 2026-12-14 in kp_model_plan_v3.json
 MINIMUM_MINUTES = 60  # the coverage rule of kp-g1-v3, reported here, applied by the plan
-WIND_SOURCE = "NASA OMNI HRO 1-min, L1 time (61-min median bow-shock shift removed)"
+WIND_SOURCE = "NASA OMNI HRO 1-min, L1 time (trailing 61-min median bow-shock shift removed)"
 KP_SOURCE = "GFZ definitive Kp (10.5880/Kp.0001)"
 
 
@@ -127,7 +128,7 @@ def assemble(spark, features, labels, start, end):
     table = (
         timeline.join(features, "forecast_time_utc", "left")
         .join(labels, "forecast_time_utc", "left")
-        .fillna(0, subset=list(COUNTS_V3))
+        .fillna(0, subset=[*COUNTS_V3, *JOINT_COUNTS_V3])
         .withColumn("input_start_utc", F.col("forecast_time_utc") - interval)
         .withColumn("target_end_utc", F.col("forecast_time_utc") + interval)
         .withColumn("label_g1_plus", (F.col("kp_thirds") >= G1_KP_THIRDS).cast("int"))
@@ -160,6 +161,7 @@ def to_pandas(table):
 
 def summary(frame):
     covered = (frame["bz_minutes"] >= MINIMUM_MINUTES) & (frame["plasma_minutes"] >= MINIMUM_MINUTES)
+    joint = (frame["newell_minutes"] >= MINIMUM_MINUTES) & (frame["pressure_minutes"] >= MINIMUM_MINUTES)
     labelled = frame["label_g1_plus"].notna()
     return {
         "rows": len(frame),
@@ -170,13 +172,28 @@ def summary(frame):
         "rows_without_measurements": int(((frame["bz_minutes"] == 0) & (frame["plasma_minutes"] == 0)).sum()),
         f"rows_with_{MINIMUM_MINUTES}_bz_and_plasma_minutes": int(covered.sum()),
         f"g1_plus_rows_with_{MINIMUM_MINUTES}_bz_and_plasma_minutes": int((covered & (frame["label_g1_plus"] == 1)).sum()),
+        f"rows_with_{MINIMUM_MINUTES}_newell_and_pressure_minutes": int(joint.sum()),
+        f"g1_plus_rows_with_{MINIMUM_MINUTES}_newell_and_pressure_minutes": int((joint & (frame["label_g1_plus"] == 1)).sum()),
         "rows_with_bz_but_no_newell": int(((frame["bz_minutes"] > 0) & frame["newell_mean"].isna()
                                            & (frame["plasma_minutes"] > 0)).sum()),
     }
 
 
+def check_cache(cache_dir):
+    """The cache provenance; refuses a cache with another shift method or with 2026."""
+    provenance = json.loads((cache_dir / "provenance.json").read_text(encoding="utf-8"))
+    method = provenance.get("shift_method", "centered")
+    if method != SHIFT_METHOD:
+        raise ValueError(f"{cache_dir} uses the {method} shift; kp-training-v3 needs {SHIFT_METHOD}. "
+                         "Rebuild it with python -m ml.training.omni_sources")
+    if provenance.get("includes_test_period"):
+        raise ValueError(f"{cache_dir} contains the 2026 test period")
+    return provenance
+
+
 def build(spark, cache_dir, kp_dir, output, first_year, last_year):
     start, end = forecast_period(first_year, last_year)
+    cache_provenance = check_cache(cache_dir)
     if output.exists():
         raise FileExistsError(f"Output already exists: {output}. Pass a new --output path.")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -191,7 +208,6 @@ def build(spark, cache_dir, kp_dir, output, first_year, last_year):
         result = work / "result"
         result.mkdir()
         frame.to_parquet(result / "training.parquet", index=False)
-        cache_provenance = json.loads((cache_dir / "provenance.json").read_text(encoding="utf-8"))
         report = {
             "schema_version": TRAINING_SCHEMA_V3,
             "feature_version": FEATURE_VERSION_V3,
@@ -207,6 +223,7 @@ def build(spark, cache_dir, kp_dir, output, first_year, last_year):
             "inputs": {
                 "omni_1min_cache": {
                     "time_basis": cache_provenance["time_basis"],
+                    "shift_method": cache_provenance["shift_method"],
                     "files": {name: digest for name, digest in cache_provenance["files"].items()
                               if first_year - 1 <= int(name[8:12]) <= last_year},
                     "cache_files": {path.name: sha256(path) for path in sorted(cache_dir.glob("omni_1min_*.npz"))
@@ -217,8 +234,8 @@ def build(spark, cache_dir, kp_dir, output, first_year, last_year):
             "notes": [
                 "Features are computed by packages/features/src/kp.py, the same code as the live forecast.",
                 "A block without measurements keeps zero counts and null measurement features.",
-                f"The coverage rule of kp-g1-v3 ({MINIMUM_MINUTES} minutes of Bz and of plasma) is "
-                "not applied here; the quality summary only counts the rows that meet it.",
+                f"The coverage rule of kp-g1-v3 ({MINIMUM_MINUTES} joint minutes for Newell and for pressure, "
+                "as amended on 2026-12-14) is not applied here; the quality summary only counts the rows that meet it.",
             ],
         }
         (result / "provenance.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

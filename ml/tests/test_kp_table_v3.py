@@ -29,7 +29,8 @@ def write_cache(folder):
     np.savez_compressed(folder / "omni_1min_2024.npz",
                         start_minute=epoch_minute(datetime(2024, 1, 1, tzinfo=UTC)), **values)
     (folder / "provenance.json").write_text(json.dumps({
-        "time_basis": "test", "files": {"omni_min2024.asc": "0"}}), encoding="utf-8")
+        "time_basis": "test", "shift_method": "trailing", "includes_test_period": False,
+        "files": {"omni_min2024.asc": "0"}}), encoding="utf-8")
 
 
 def write_kp(folder):
@@ -81,12 +82,14 @@ class TableV3Test(unittest.TestCase):
     def test_a_block_without_by_has_no_newell(self):
         row = self.row(6)
         self.assertEqual((row["bz_minutes"], row["plasma_minutes"]), (180, 180))
+        self.assertEqual((row["newell_minutes"], row["pressure_minutes"]), (0, 180))
         self.assertTrue(math.isnan(row["newell_mean"]))
         self.assertAlmostEqual(row["ey_max_mv_m"], 2.5)
 
     def test_a_block_without_data_keeps_its_calendar(self):
         row = self.row(9)
         self.assertEqual((row["bz_minutes"], row["plasma_minutes"]), (0, 0))
+        self.assertEqual((row["newell_minutes"], row["pressure_minutes"]), (0, 0))
         self.assertTrue(math.isnan(row["speed_max_km_s"]))
         self.assertAlmostEqual(row["ut_cos"], math.cos(2 * math.pi * 9 / 24))
 
@@ -101,6 +104,7 @@ class TableV3Test(unittest.TestCase):
         quality = self.report["quality"]
         self.assertEqual(quality["g1_plus_rows"], 2)
         self.assertEqual(quality["rows_with_60_bz_and_plasma_minutes"], 2)
+        self.assertEqual(quality["rows_with_60_newell_and_pressure_minutes"], 1)  # block 6 has no By
         self.assertEqual(quality["rows_with_bz_but_no_newell"], 1)
         self.assertEqual(self.report["feature_version"], "kp-features-v3")
         self.assertIn("Kp_def2024.wdc", self.report["inputs"]["gfz_kp"])
@@ -109,6 +113,16 @@ class TableV3Test(unittest.TestCase):
     def test_the_test_period_is_refused(self):
         with self.assertRaises(ValueError):
             table_v3.forecast_period(2024, 2026)
+
+    def test_a_cache_with_another_shift_or_2026_is_refused(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for provenance in ({"time_basis": "old"},  # built before the shift methods: centred
+                               {"shift_method": "centered"},
+                               {"shift_method": "trailing", "includes_test_period": True}):
+                (folder / "provenance.json").write_text(json.dumps(provenance), encoding="utf-8")
+                with self.subTest(provenance=provenance), self.assertRaises(ValueError):
+                    table_v3.check_cache(folder)
 
 
 if __name__ == "__main__":

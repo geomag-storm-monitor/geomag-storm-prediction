@@ -24,7 +24,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from ml.evaluation.kp_metrics import alert_metrics, meets_acceptance, probability_metrics
-from packages.contracts.src.kp import COUNTS_V3, FEATURE_VERSION_V3, FEATURES_V3, TRAINING_SCHEMA_V3
+from packages.contracts.src.kp import COUNTS_V3, FEATURE_VERSION_V3, FEATURES_V3, JOINT_COUNTS_V3, TRAINING_SCHEMA_V3
 
 LABEL = "label_g1_plus"
 TEST_START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -49,6 +49,9 @@ def check_plan(plan):
         raise ValueError("The plan is not for kp-features-v3")
     if plan["inputs"]["ordered_features"] != [*FEATURES_V3, *COUNTS_V3]:
         raise ValueError("The plan's inputs differ from kp-features-v3")
+    unknown = set(coverage_minimums(plan)) - {*COUNTS_V3, *JOINT_COUNTS_V3}
+    if unknown:
+        raise ValueError(f"The coverage rule names unknown counts: {sorted(unknown)}")
     for fold in plan["folds"]["list"]:
         if utc(fold["validation_end_utc"]) > TEST_START:
             raise ValueError(f"Fold {fold['name']} reaches the 2026 test period")
@@ -69,10 +72,18 @@ def load_table(path):
     return frame.sort_values("epoch").reset_index(drop=True)
 
 
+def coverage_minimums(plan):
+    """{count column: minimum minutes} from the plan's minimum_<count> entries."""
+    return {key.removeprefix("minimum_"): value for key, value in plan["coverage_rule"].items()
+            if key.startswith("minimum_")}
+
+
 def covered(frame, plan):
-    rule = plan["coverage_rule"]
-    return ((frame["bz_minutes"] >= rule["minimum_bz_minutes"])
-            & (frame["plasma_minutes"] >= rule["minimum_plasma_minutes"])).to_numpy()
+    """Rows that meet every minimum of the coverage rule."""
+    keep = np.ones(len(frame), bool)
+    for column, minimum in coverage_minimums(plan).items():
+        keep &= (frame[column] >= minimum).to_numpy()
+    return keep
 
 
 def fold_rows(frame, fold, plan):
@@ -273,8 +284,7 @@ def run(spark, plan_path, table_dir, output, validation_report=None):
         "coverage_rule": plan["coverage_rule"],
         "validation_policy_metrics": {
             **policy,
-            "minimum_bz_minutes": plan["coverage_rule"]["minimum_bz_minutes"],
-            "minimum_plasma_minutes": plan["coverage_rule"]["minimum_plasma_minutes"],
+            **{f"minimum_{column}": minimum for column, minimum in coverage_minimums(plan).items()},
         },
         "validation": evaluate(frame, plan, p, policy["probability_threshold"]),
         "caveats": [plan["folds"]["caveat"]],
