@@ -67,11 +67,12 @@ def year_features(spark, cache_dir, year):
     return minute_features(spark, epoch_minute(a), load_minutes(cache_dir, a, b, COUPLING_MINUTE_VALUES))
 
 
-def minute_features(spark, first_minute, data):
+def minute_features(spark, first_minute, data, percentile=None):
     """kp-features-v3 measurement features of minute arrays starting at epoch minute first_minute.
 
     data maps COUPLING_MINUTE_VALUES to equal-length arrays with NaN for a missing value. Used
-    for the OMNI cache and for other sources on the same minute grid (the 2026 test).
+    for the OMNI cache and for other sources on the same minute grid (the 2026 test). With
+    percentile (kp-features-v4) the maxima become that percentile (summarize_coupling).
     """
     import pandas as pd
     from pyspark.sql import functions as F
@@ -86,7 +87,7 @@ def minute_features(spark, first_minute, data):
     measurements = spark.createDataFrame(minutes).select(
         F.timestamp_seconds(F.col("epoch_minute") * 60).alias("measurement_time_utc"),
         *[F.when(~F.isnan(name), F.col(name)).alias(name) for name in COUPLING_MINUTE_VALUES])
-    found = summarize_coupling(measurements)
+    found = summarize_coupling(measurements, percentile)
     # Times as epoch seconds: PySpark would return them in local time.
     columns = [F.unix_timestamp("forecast_time_utc").alias("forecast_seconds"),
                *[name for name in found.columns if name != "forecast_time_utc"]]

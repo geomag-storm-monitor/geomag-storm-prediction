@@ -169,10 +169,10 @@ def episodes(frame, eligible, threshold):
     return found
 
 
-def feature_agreement(omni, solar1):
-    """Agreement of the 8 features on blocks where both sources have a forecast."""
+def feature_agreement(omni, solar1, names=FEATURES_V3):
+    """Agreement of the features (default: the 8 of v3) on blocks where both sources have a forecast."""
     result = {}
-    for name in FEATURES_V3:
+    for name in names:
         a, b = omni[name].to_numpy(float), solar1[name].to_numpy(float)
         ok = np.isfinite(a) & np.isfinite(b)
         with np.errstate(invalid="ignore", divide="ignore"):
