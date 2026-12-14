@@ -35,6 +35,28 @@ services:
         echo '== 8/8 execute the notebooks'
         jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=600 --output-dir data/processed/notebooks ml/notebooks/kp_training_eda.ipynb ml/notebooks/kp_model_evaluation.ipynb ml/notebooks/kp_model_analysis.ipynb ml/notebooks/kp_model_validation.ipynb
 
+  # One-off job for kp-g1-v3 (#44), started on its own:
+  #   docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v3
+  # It needs the OMNI 1-min files in data/raw/omni and GFZ Kp in data/raw/kp-gfz
+  # (data/README.md). A step is skipped when its output already exists.
+  kp-v3:
+    <<: *ml
+    profiles: ["v3"]
+    environment:
+      PYSPARK_SUBMIT_ARGS: "--driver-memory ${SPARK_DRIVER_MEMORY:-4g} pyspark-shell"
+    command:
+      - sh
+      - -ec
+      - |
+        echo '== 1/4 cache OMNI minutes at L1 time'
+        test -f data/processed/omni-1min/provenance.json || python -m ml.training.omni_sources
+        echo '== 2/4 build the kp-training-v3 table'
+        test -d data/processed/kp-table-v3 || python -m ml.training.build_kp_table_v3
+        echo '== 3/4 compare the kp-g1-v3 candidates'
+        test -f data/processed/kp-model-v3-validation/report.json || python -m ml.training.train_kp_model_v3 --validation-report data/processed/kp-model-v3-validation/report.json
+        echo '== 4/4 train and freeze kp-g1-v3'
+        test -d models/kp-g1-v3 || python -m ml.training.train_kp_model_v3
+
   # Starts after the pipeline succeeds. The log prints the address with its access token.
   jupyter:
     <<: *ml
