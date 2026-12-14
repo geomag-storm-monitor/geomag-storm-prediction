@@ -8,7 +8,7 @@ Publishes synthetic solar wind to `solarwind.measurements.v1`, marked `is_simula
 | `storm` | Bz near −15 nT, By near −6 nT, 650 km/s, 15 cm⁻³ | above 99.9%, above the threshold | about 99%, above the threshold |
 | `gap` | Quiet values in the first 50 minutes of the window only (they stop 130 minutes before the block) | `insufficient_data` | `insufficient_data` |
 
-The `kp-g1-v3` forecasts were computed on 2026-12-14 with seeds 0 to 2 in the local Compose stack, those of `kp-g1-v1` on 2026-12-09 (when `gap` stopped 90 minutes before the block). They show how each model reacts to these made-up values, not how well it predicts storms. `kp-g1-v3` needs 60 minutes with Bz, By and speed and 60 with density and speed anywhere in the window, so the gap leaves only 50.
+The `kp-g1-v3` forecasts were computed on 2026-12-14 with seeds 0 to 2 in the local Compose stack, those of `kp-g1-v1` on 2026-12-09 (when `gap` stopped 90 minutes before the block). They show how each model reacts to these made-up values, not how well it predicts storms. The default model is now `kp-g1-v4` (#48); its forecasts of these scenarios have not been computed yet. It has the same coverage rule, so `gap` stays `insufficient_data`. `kp-g1-v3` needs 60 minutes with Bz, By and speed and 60 with density and speed anywhere in the window, so the gap leaves only 50.
 
 A run is published at once and covers the 3 hours before the current 3-hour UTC block, plus the block's first minute. Its times are constructed: each measurement counts as received one minute after it was taken. The same scenario, block, run ID, and seed give the same messages.
 

@@ -1,0 +1,30 @@
+{
+  "schema_version": "forecast-v1",
+  "event_id": "kp-g1-v4:2026-12-08T06:00:00Z:live",
+  "forecast_time_utc": "2026-12-08T06:00:00Z",
+  "target_end_utc": "2026-12-08T09:00:00Z",
+  "issued_at_utc": "2026-12-08T06:00:20Z",
+  "status": "forecast",
+  "probability_g1_plus": 0.27,
+  "threshold": 0.14,
+  "above_threshold": true,
+  "model_version": "kp-g1-v4",
+  "feature_version": "kp-features-v4",
+  "features": {
+    "newell_mean": 6850.2,
+    "newell_last60_mean": 9120.7,
+    "pressure_p95_npa": 4.3,
+    "doy_cos": 0.9211,
+    "speed_p95_km_s": 552.0,
+    "ey_p95_mv_m": 5.2,
+    "ut_cos": 0.0,
+    "ey_mean_mv_m": 2.4,
+    "bz_minutes": 178,
+    "plasma_minutes": 175,
+    "newell_minutes": 174,
+    "pressure_minutes": 175
+  },
+  "sources": ["SOLAR1"],
+  "is_simulated": false,
+  "run_id": null
+}

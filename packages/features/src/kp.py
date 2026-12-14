@@ -5,7 +5,8 @@ from pyspark.sql import functions as F
 import math
 
 from packages.contracts.src.kp import (
-    BLOCK_HOURS, COUNTS_V3, COUPLING_MINUTE_VALUES, FEATURES_V3, JOINT_COUNTS_V3, MINUTE_VALUES,
+    BLOCK_HOURS, COUNTS_V3, COUNTS_V4, COUPLING_MINUTE_VALUES, FEATURES_V3, FEATURES_V4,
+    JOINT_COUNTS_V3, JOINT_COUNTS_V4, MINUTE_VALUES, PEAKS_V4, PERCENTILE_V4,
 )
 
 
@@ -78,12 +79,21 @@ def coupling_minutes(measurements):
     )
 
 
-def summarize_coupling(measurements):
-    """Measurement features of kp-features-v3 for every 3-hour UTC window with data.
+def summarize_coupling(measurements, percentile=None):
+    """Measurement features for every 3-hour UTC window with data.
 
+    Without percentile these are the features of kp-features-v3 with the maxima of pressure,
+    speed and Ey. With percentile (kp-features-v4: PERCENTILE_V4) the three maxima are
+    replaced by the exact percentile of the same minute values, named as in PEAKS_V4.
     The row of the window [t - 3 h, t) has forecast_time_utc = t. A window without any
     measurement has no row; the caller decides what a missing block means.
     """
+    def peak(column, name):
+        if percentile is None:
+            return F.max(column).alias(name)
+        # Exact, with linear interpolation; nulls are left out, an empty window gives null.
+        return F.percentile(column, F.lit(percentile)).alias(PEAKS_V4[name])
+
     minutes = coupling_minutes(measurements).withColumn(
         "block", F.window("minute", f"{BLOCK_HOURS} hours")
     )
@@ -91,9 +101,9 @@ def summarize_coupling(measurements):
     return minutes.groupBy("block").agg(
         F.avg("newell").alias("newell_mean"),
         F.avg(F.when(recent, F.col("newell"))).alias("newell_last60_mean"),
-        F.max("pressure").alias("pressure_max_npa"),
-        F.max("speed_km_s").alias("speed_max_km_s"),
-        F.max("ey").alias("ey_max_mv_m"),
+        peak("pressure", "pressure_max_npa"),
+        peak("speed_km_s", "speed_max_km_s"),
+        peak("ey", "ey_max_mv_m"),
         F.avg("ey").alias("ey_mean_mv_m"),
         F.count("bz_gsm_nt").alias("bz_minutes"),
         F.count("speed_km_s").alias("plasma_minutes"),
@@ -117,4 +127,11 @@ def features_v3(measurements):
     """kp-features-v3 of every window with data: forecast_time_utc, the 8 features, counts."""
     return add_calendar(summarize_coupling(measurements)).select(
         "forecast_time_utc", *FEATURES_V3, *COUNTS_V3, *JOINT_COUNTS_V3
+    )
+
+
+def features_v4(measurements):
+    """kp-features-v4 of every window with data: forecast_time_utc, the 8 features, counts."""
+    return add_calendar(summarize_coupling(measurements, PERCENTILE_V4)).select(
+        "forecast_time_utc", *FEATURES_V4, *COUNTS_V4, *JOINT_COUNTS_V4
     )

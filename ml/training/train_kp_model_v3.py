@@ -7,6 +7,10 @@
 4. It is refit on all rows of 1998-2025 that meet the coverage rule and saved with
    selection.json.
 
+The same script runs the kp-g1-v4 plan (ml/training/kp_model_plan_v4.json, #48) on the
+kp-training-v4 table. Its step 3 is stricter: the threshold must meet the acceptance in every
+validation fold, not only on the pooled folds (choose_threshold_in_every_fold).
+
 Blocks below the coverage rule are never trained on; in the alert metrics they count as
 blocks without a forecast. The table is read with pandas and Spark only fits and scores, so
 --validation-report (steps 1-3, no model saved) also runs on Windows without winutils.exe.
@@ -24,11 +28,21 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from ml.evaluation.kp_metrics import alert_metrics, meets_acceptance, probability_metrics
-from packages.contracts.src.kp import COUNTS_V3, FEATURE_VERSION_V3, FEATURES_V3, JOINT_COUNTS_V3, TRAINING_SCHEMA_V3
+from packages.contracts.src.kp import (
+    COUNTS_V3, COUNTS_V4, FEATURE_VERSION_V3, FEATURE_VERSION_V4, FEATURES_V3, FEATURES_V4, JOINT_COUNTS_V3,
+    TRAINING_SCHEMA_V3, TRAINING_SCHEMA_V4,
+)
 
 LABEL = "label_g1_plus"
 TEST_START = datetime(2026, 1, 1, tzinfo=UTC)
 THRESHOLDS = np.unique(np.r_[np.geomspace(0.001, 0.1, 45), np.linspace(0.1, 1, 91)])
+# feature version -> (ordered features, minute counts, table schema)
+VERSIONS = {
+    FEATURE_VERSION_V3: (FEATURES_V3, COUNTS_V3, TRAINING_SCHEMA_V3),
+    FEATURE_VERSION_V4: (FEATURES_V4, COUNTS_V4, TRAINING_SCHEMA_V4),
+}
+# Model versions whose plan needs the acceptance in every fold (kp_model_plan_v4.json).
+THRESHOLD_IN_EVERY_FOLD = {"kp-g1-v4"}
 
 
 def utc(text):
@@ -44,11 +58,15 @@ def sha256(path):
 
 
 def check_plan(plan):
-    """Refuse a plan that does not match the kp-features-v3 contract or reaches 2026."""
-    if plan["table"]["feature_version"] != FEATURE_VERSION_V3:
-        raise ValueError("The plan is not for kp-features-v3")
-    if plan["inputs"]["ordered_features"] != [*FEATURES_V3, *COUNTS_V3]:
-        raise ValueError("The plan's inputs differ from kp-features-v3")
+    """Refuse a plan that does not match its feature contract (v3 or v4) or reaches 2026."""
+    version = plan["table"]["feature_version"]
+    if version not in VERSIONS:
+        raise ValueError(f"The plan is for {version}, not one of {sorted(VERSIONS)}")
+    features, counts, schema = VERSIONS[version]
+    if plan["table"]["schema_version"] != schema:
+        raise ValueError(f"The plan's table is not {schema}")
+    if plan["inputs"]["ordered_features"] != [*features, *counts]:
+        raise ValueError(f"The plan's inputs differ from {version}")
     unknown = set(coverage_minimums(plan)) - {*COUNTS_V3, *JOINT_COUNTS_V3}
     if unknown:
         raise ValueError(f"The coverage rule names unknown counts: {sorted(unknown)}")
@@ -223,6 +241,46 @@ def choose_threshold(times, labels, p, eligible, days, plan):
     return {**selected, "meets_acceptance": bool(qualified)}
 
 
+def choose_threshold_in_every_fold(frame, plan, p, eligible):
+    """The alert threshold of a plan that needs the acceptance in each validation fold.
+
+    A threshold qualifies when it meets the acceptance in every fold separately; among those
+    the highest pooled onset recall wins, then episode recall, then F1. Without any, the lowest
+    threshold with at most the false-alert limit in every fold is used, and the folds that
+    miss a recall or coverage criterion are named.
+    """
+    acceptance = plan["alert_policy"]["acceptance"]
+    limit = acceptance["max_false_alert_blocks_per_30_days"]
+    times, labels = frame["epoch"].to_numpy(), frame[LABEL].to_numpy()
+    folds = [(fold["name"], fold_rows(frame, fold, plan)[1],
+              (utc(fold["validation_end_utc"]) - utc(fold["validation_start_utc"])).days)
+             for fold in plan["folds"]["list"]]
+    pooled = np.any([rows for _, rows, _ in folds], axis=0)
+    options = []
+    for threshold in THRESHOLDS:
+        alerts = eligible & (p >= threshold)
+        per_fold = {name: alert_metrics(times[rows], labels[rows], alerts[rows], eligible[rows], days)
+                    for name, rows, days in folds}
+        options.append({
+            "probability_threshold": float(threshold),
+            **alert_metrics(times[pooled], labels[pooled], alerts[pooled], eligible[pooled], validation_days(plan)),
+            "folds": per_fold,
+            "meets_acceptance_in_every_fold": all(meets_acceptance(m, acceptance) for m in per_fold.values()),
+        })
+    qualified = [entry for entry in options if entry["meets_acceptance_in_every_fold"]]
+    if qualified:
+        selected = max(qualified, key=lambda row: (row["onset_recall"], row["episode_recall"], row["f1"]))
+        return {**selected, "meets_acceptance": True, "threshold_rule": "acceptance in every fold"}
+    allowed = [entry for entry in options
+               if all(m["false_alert_blocks_per_30_days"] <= limit for m in entry["folds"].values())]
+    if not allowed:
+        raise ValueError("No threshold keeps false alerts within the plan's limit in every fold")
+    selected = min(allowed, key=lambda row: row["probability_threshold"])
+    missing = [name for name, m in selected["folds"].items() if not meets_acceptance(m, acceptance)]
+    return {**selected, "meets_acceptance": False, "folds_missing_acceptance": missing,
+            "threshold_rule": "fallback: lowest threshold within the false-alert limit in every fold"}
+
+
 def evaluate(frame, plan, p, threshold):
     """Per-fold and pooled metrics of validation predictions p at the chosen threshold."""
     eligible_all = covered(frame, plan) & np.isfinite(p)
@@ -257,20 +315,23 @@ def run(spark, plan_path, table_dir, output, validation_report=None):
         raise FileExistsError(f"{destination} exists; pass a new path")
     frame = load_table(table_dir / "training.parquet")
     table_provenance = json.loads((table_dir / "provenance.json").read_text(encoding="utf-8"))
-    if table_provenance["schema_version"] != TRAINING_SCHEMA_V3:
-        raise ValueError("The table is not kp-training-v3")
+    if table_provenance["schema_version"] != plan["table"]["schema_version"]:
+        raise ValueError(f"The table is not {plan['table']['schema_version']}")
 
     comparison, predictions = compare(spark, frame, plan)
     chosen = choose(comparison, plan)
     p = predictions[chosen]
     validation = np.any([fold_rows(frame, f, plan)[1] for f in plan["folds"]["list"]], axis=0)
     eligible = covered(frame, plan) & np.isfinite(p)
-    policy = choose_threshold(frame["epoch"].to_numpy()[validation], frame[LABEL].to_numpy()[validation],
-                              p[validation], eligible[validation], validation_days(plan), plan)
+    if plan["version"] in THRESHOLD_IN_EVERY_FOLD:
+        policy = choose_threshold_in_every_fold(frame, plan, p, eligible)
+    else:
+        policy = choose_threshold(frame["epoch"].to_numpy()[validation], frame[LABEL].to_numpy()[validation],
+                                  p[validation], eligible[validation], validation_days(plan), plan)
     report = {
         "model_version": plan["version"],
-        "feature_version": FEATURE_VERSION_V3,
-        "table_schema": TRAINING_SCHEMA_V3,
+        "feature_version": plan["table"]["feature_version"],
+        "table_schema": plan["table"]["schema_version"],
         "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "spark_version": spark.version,
         "forecast_target": plan["table"]["label"],

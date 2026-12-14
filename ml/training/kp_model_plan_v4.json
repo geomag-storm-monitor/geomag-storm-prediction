@@ -1,0 +1,131 @@
+{
+  "version": "kp-g1-v4",
+  "issue": 48,
+  "based_on": "ml/training/kp_model_plan_v3.json (kp-g1-v3, #44) with its amendments",
+  "fixed_before_results_utc": "2026-12-14T18:42:08Z",
+  "approved": "Approved by the team on 2026-12-14 before any v4 result: no v4 feature, table, model or SOLAR1 agreement had been computed.",
+  "honesty": {
+    "why": "The 2026 one-time test of kp-g1-v3 showed that single SWiPS speed spikes inflate the maxima and cause false alerts (docs/data/kp-classifier-v3.md). v4 is chosen because of that test, so 2026 cannot test v4.",
+    "rules": [
+      "No 2026 Kp label is read for v4: not to choose, tune, confirm or report it.",
+      "The percentile and the threshold rule below are fixed here from physical reasoning and the acceptance criteria, not fitted to 2026 measurements.",
+      "The honest test of v4 is on data after October 2026, once NASA OMNI and GFZ definitive Kp are published; until then v4 has no independent test.",
+      "The kp-g1-v3 model, threshold and 2026 result stay unchanged."
+    ]
+  },
+  "changes_from_v3": [
+    "Spike-robust plasma: the three maxima speed_max_km_s, ey_max_mv_m and pressure_max_npa are replaced with the 0.95 percentile of the same minute values (feature version kp-features-v4).",
+    "Stricter threshold rule: the threshold must meet the acceptance criteria in each of folds A, B and C, not only on the pooled folds."
+  ],
+  "unchanged_from_v3": "Label, period 1998-2025, OMNI 1-min source with the trailing 61-minute shift median, minute values, the other 5 features, minute counts, joint coverage rule, folds, gap, candidates, seed, model choice rule, acceptance criteria, threshold grid and metrics.",
+  "table": {
+    "schema_version": "kp-training-v4",
+    "path": "data/processed/kp-table-v4/training.parquet",
+    "feature_version": "kp-features-v4",
+    "period_utc": ["1998-01-01T03:00:00Z", "2026-01-01T00:00:00Z"],
+    "label": "label_g1_plus: GFZ definitive Kp of [t, t + 3 h) >= 14 thirds (5-)",
+    "note": "2026 is never read by this plan."
+  },
+  "features": {
+    "window": "[t - 3 h, t) of L1 measurement time, minutes aligned to UTC, as in kp-features-v3",
+    "percentile": {
+      "q": 0.95,
+      "definition": "exact percentile with linear interpolation between the sorted minute values of the window (Spark SQL percentile, numpy method linear); null minutes are left out",
+      "replaces": {
+        "speed_max_km_s": "speed_p95_km_s",
+        "ey_max_mv_m": "ey_p95_mv_m",
+        "pressure_max_npa": "pressure_p95_npa"
+      },
+      "reason": "A real rise of speed, Ey or pressure (a shock or a fast stream) lasts tens of minutes or longer, and the magnetosphere responds to sustained driving. One or two isolated SWiPS minutes are instrument artefacts that the maximum takes in full. The 0.95 percentile ignores about 9 of 180 minutes (3 of 60 at the coverage minimum) but follows a level held for longer. Pressure is included because it grows with v^2.",
+      "known_cost": "A shock in the last minutes of the window (fewer than about 9 minutes before t) does not raise the percentile; the next block sees it."
+    },
+    "unchanged": ["newell_mean", "newell_last60_mean", "doy_cos", "ut_cos", "ey_mean_mv_m"]
+  },
+  "inputs": {
+    "ordered_features": [
+      "newell_mean", "newell_last60_mean", "pressure_p95_npa", "doy_cos",
+      "speed_p95_km_s", "ey_p95_mv_m", "ut_cos", "ey_mean_mv_m",
+      "bz_minutes", "plasma_minutes"
+    ],
+    "note": "The order of kp-g1-v3 with each maximum replaced by its percentile at the same position.",
+    "imputation": "Spark Imputer, median of the training rows, per feature"
+  },
+  "coverage_rule": {
+    "minimum_bz_minutes": 60,
+    "minimum_plasma_minutes": 60,
+    "minimum_newell_minutes": 60,
+    "minimum_pressure_minutes": 60,
+    "note": "As in kp-g1-v3. Blocks below the rule get status insufficient_data. They are not trained on, but they stay in every evaluation: they lower coverage and a G1+ block among them counts as missed."
+  },
+  "folds": {
+    "kind": "expanding forward folds; training always ends before validation",
+    "gap_hours": 24,
+    "gap_note": "Training rows of the 24 hours before the validation start are dropped, so one storm does not span training and validation.",
+    "list": [
+      {"name": "A", "train_start_utc": "1998-01-01T00:00:00Z", "validation_start_utc": "2008-12-01T00:00:00Z", "validation_end_utc": "2014-01-01T00:00:00Z"},
+      {"name": "B", "train_start_utc": "1998-01-01T00:00:00Z", "validation_start_utc": "2014-01-01T00:00:00Z", "validation_end_utc": "2019-12-01T00:00:00Z"},
+      {"name": "C", "train_start_utc": "1998-01-01T00:00:00Z", "validation_start_utc": "2019-12-01T00:00:00Z", "validation_end_utc": "2026-01-01T00:00:00Z"}
+    ],
+    "caveat": "Cycle 25 (fold C) was seen when the 8 features were chosen in #45 and when the v3 threshold was chosen; its result is marked as slightly optimistic."
+  },
+  "candidates": {
+    "logistic_regression": {"regParam": [0.0, 0.01, 0.1], "standardization": true, "maxIter": 100},
+    "gbt": {"maxDepth": [3, 4], "maxIter": [50, 100], "stepSize": 0.1},
+    "class_weights": "none, so the probabilities stay calibrated",
+    "other_parameters": "Spark defaults",
+    "seed": 44,
+    "count": 7
+  },
+  "model_choice": {
+    "score": "mean validation average precision (PR-AUC) over folds A, B and C",
+    "simpler_model_average_precision_tolerance": 0.01,
+    "simpler_model_fold_tolerance": 0.02,
+    "simplicity_order": "logistic regression before GBT; then fewer trees and smaller depth",
+    "rule": "The simplest candidate within both tolerances of the best one wins."
+  },
+  "alert_policy": {
+    "threshold_from": "validation predictions of the chosen candidate in each of folds A, B and C",
+    "threshold_grid": "unique of geomspace(0.001, 0.1, 45) and linspace(0.1, 1, 91), as in v1",
+    "acceptance": {
+      "max_false_alert_blocks_per_30_days": 8,
+      "min_episode_recall": 0.4,
+      "min_onset_recall": 0.25,
+      "min_forecast_coverage": 0.6
+    },
+    "selection": "A threshold qualifies only if it meets the acceptance in fold A, in fold B and in fold C separately. Among qualifying thresholds, the highest onset recall on the pooled folds wins, then episode recall, then F1 (pooled).",
+    "fallback": "Without any qualifying threshold, the report says so and the lowest threshold whose false alert blocks per 30 days are at most 8 in every fold is used; the folds that miss a recall criterion are named.",
+    "alert_logic": "Unchanged: an alert is p >= threshold in a block with a forecast."
+  },
+  "final_model": {
+    "training": "the chosen candidate refit on all rows of 1998 to 2025 that meet the coverage rule",
+    "output": "models/kp-g1-v4/ with pipeline/ and selection.json (feature version, ordered inputs, threshold, coverage rule, fold results)"
+  },
+  "metrics": {
+    "per_fold_and_pooled": [
+      "average_precision", "brier", "reliability", "precision", "recall", "f1",
+      "positive_blocks", "episodes", "episode_recall", "onset_recall",
+      "false_alert_blocks_per_30_days", "forecast_coverage"
+    ],
+    "reference": "no-skill average precision equal to the share of G1+ blocks",
+    "definitions": "ml/evaluation/kp_metrics.py; an episode is a run of consecutive G1+ blocks, its onset is the first block"
+  },
+  "comparison_with_v3": {
+    "data": "validation folds A, B and C only (1998-2025); no 2026 data with labels",
+    "v3": "models/kp-g1-v3/selection.json and its rebuilt validation predictions on the kp-training-v3 table",
+    "report": [
+      "per fold and pooled: average precision and the alert metrics of v3 at its frozen threshold 0.11 and of v4 at its threshold",
+      "for reference only, v3 under the v4 threshold rule; this does not change v3"
+    ]
+  },
+  "solar1_agreement": {
+    "purpose": "Label-free check whether the percentiles make SOLAR1 features agree better with OMNI than the v3 maxima.",
+    "labels": "none: no Kp file is opened",
+    "forecast_times_utc": ["2026-06-09T03:00:00Z", "2026-10-29T00:00:00Z"],
+    "omni": "NASA OMNI HRO 1-min 2026 cache of the v3 test (data/processed/omni-1min-test, trailing shift median)",
+    "solar1": "MAG L3 science and SWiPS L3 speed and density, SWiPS L2 uncorrected where L3 has neither, read as in ml/evaluation/kp_test_2026.py (solar1_minutes) with the readers of ml/evaluation/compare_l1_sources.py",
+    "blocks": "blocks where both sources meet the joint coverage rule",
+    "measures": "per feature of kp-features-v3 and kp-features-v4: Pearson correlation and median SOLAR1/OMNI ratio (feature_agreement)",
+    "use": "Reported only. It does not choose the percentile, the model or the threshold."
+  },
+  "test_after_2026_10": "Later, outside this plan: OMNI and SOLAR1 inputs after October 2026 with GFZ definitive Kp, read once with the frozen kp-g1-v4 under a test plan fixed before reading."
+}

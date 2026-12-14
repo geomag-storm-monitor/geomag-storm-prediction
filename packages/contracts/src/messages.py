@@ -28,6 +28,7 @@ MEASUREMENT_FIELDS = (
 # upper limit; other values may be null. kp-features-v2 belongs to kp-g1-v1; its names stay
 # FEATURE_COUNTS and FEATURE_VALUES. kp-features-v3 belongs to kp-g1-v3 (#44): the 8 model
 # features and the minute counts behind its coverage rule (packages/contracts/src/kp.py).
+# kp-features-v4 belongs to kp-g1-v4 (#48): v3 with the 0.95 percentile instead of the maxima.
 FEATURE_COUNTS = {
     "bz_minutes": 180, "speed_minutes": 180, "density_minutes": 180,
     "bz_negative_minutes": 180, "bz_recent_60_minutes": 60,
@@ -40,9 +41,14 @@ FEATURE_VALUES_V3 = (
     "newell_mean", "newell_last60_mean", "pressure_max_npa", "doy_cos",
     "speed_max_km_s", "ey_max_mv_m", "ut_cos", "ey_mean_mv_m",
 )
+FEATURE_VALUES_V4 = (
+    "newell_mean", "newell_last60_mean", "pressure_p95_npa", "doy_cos",
+    "speed_p95_km_s", "ey_p95_mv_m", "ut_cos", "ey_mean_mv_m",
+)
 FORECAST_FEATURES = {
     "kp-features-v2": (FEATURE_COUNTS, FEATURE_VALUES),
     "kp-features-v3": (FEATURE_COUNTS_V3, FEATURE_VALUES_V3),
+    "kp-features-v4": (FEATURE_COUNTS_V3, FEATURE_VALUES_V4),
 }
 FORECAST_FIELDS = (
     "schema_version", "event_id", "forecast_time_utc", "target_end_utc", "issued_at_utc",

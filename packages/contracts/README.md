@@ -67,8 +67,11 @@ Magnetic field and plasma values have separate messages because their measuremen
 |---|---|---|
 | `kp-features-v2` | `kp-g1-v1` | `bz_gsm_mean_nt`, `speed_mean_km_s`, `density_mean_cm3`, `bz_min_nt`, `bz_recent_60_mean_nt`, `bz_minutes`, `speed_minutes`, `density_minutes`, `bz_negative_minutes`, `bz_recent_60_minutes` |
 | `kp-features-v3` | `kp-g1-v3` | `newell_mean`, `newell_last60_mean`, `pressure_max_npa`, `doy_cos`, `speed_max_km_s`, `ey_max_mv_m`, `ut_cos`, `ey_mean_mv_m`, `bz_minutes`, `plasma_minutes`, `newell_minutes`, `pressure_minutes` |
+| `kp-features-v4` | `kp-g1-v4` | `newell_mean`, `newell_last60_mean`, `pressure_p95_npa`, `doy_cos`, `speed_p95_km_s`, `ey_p95_mv_m`, `ut_cos`, `ey_mean_mv_m`, `bz_minutes`, `plasma_minutes`, `newell_minutes`, `pressure_minutes` |
 
 The `kp-features-v3` fields were added on 2026-12-14 (#44) without a new schema version: a `forecast-v1` message with `kp-features-v2` stays valid, and readers that use only the common fields, such as `bz_minutes`, need no change. [Example](examples/forecast_kp_g1_v3.json)
+
+`kp-features-v4` (#48) is `kp-features-v3` with the maxima of pressure (nPa), speed (km/s) and Ey (mV/m) replaced by the exact 0.95 percentile of the same minute values (linear interpolation, null minutes left out), so single plasma spikes do not raise them. It was added without a new schema version, like v3. [Example](examples/forecast_kp_g1_v4.json)
 
 ## Producer rules
 

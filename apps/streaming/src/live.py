@@ -140,10 +140,10 @@ def publish_all(blocks, runs, now):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("py4j").setLevel(logging.WARNING)
-    model_path = Path(os.environ.get("MODEL_PATH", "models/kp-g1-v3"))
+    model_path = Path(os.environ.get("MODEL_PATH", "models/kp-g1-v4"))
     if not (model_path / "selection.json").is_file():  # check before the slow Spark start
         raise SystemExit(f"No model in {model_path}. Build it with the ML flow, "
-                         "see infrastructure/docker/README.md#kp-g1-v3.")
+                         "see infrastructure/docker/README.md#kp-g1-v4.")
     spark = (
         SparkSession.builder.appName("solar wind stream")
         .master(os.environ.get("SPARK_MASTER", "local[2]"))
