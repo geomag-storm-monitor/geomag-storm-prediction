@@ -1,0 +1,86 @@
+name: geomag-storm-prediction-spark-cluster
+
+x-spark: &spark
+  image: geomag-storm-prediction-ml-spark:local
+  build:
+    context: ../..
+    dockerfile: infrastructure/docker/ml.Dockerfile
+
+x-output: &output ../../data/processed/kp-cluster:/work/data/processed/kp-cluster
+
+x-worker: &worker
+  <<: *spark
+  depends_on:
+    spark-master:
+      condition: service_healthy
+  command:
+    - sh
+    - -ec
+    - |
+      exec spark-class org.apache.spark.deploy.worker.Worker \
+        --host "$$HOSTNAME" --cores 2 --memory 1g spark://spark-master:7077
+  volumes:
+    - *output
+
+services:
+  spark-master:
+    <<: *spark
+    hostname: spark-master
+    command: ["spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('spark-master', 7077), 2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  spark-worker-1:
+    <<: *worker
+    hostname: spark-worker-1
+
+  spark-worker-2:
+    <<: *worker
+    hostname: spark-worker-2
+
+  trainer:
+    <<: *spark
+    hostname: trainer
+    depends_on:
+      spark-worker-1:
+        condition: service_started
+      spark-worker-2:
+        condition: service_started
+    environment:
+      PYSPARK_SUBMIT_ARGS: >-
+        --driver-memory 2g
+        --conf spark.driver.host=trainer
+        --conf spark.driver.bindAddress=0.0.0.0
+        --conf spark.cores.max=4
+        --conf spark.executor.cores=2
+        --conf spark.executor.memory=1g
+        --conf spark.default.parallelism=4
+        --conf spark.ui.showConsoleProgress=false
+        --conf spark.scheduler.minRegisteredResourcesRatio=1.0
+        --conf spark.scheduler.maxRegisteredResourcesWaitingTime=60s
+        pyspark-shell
+    volumes:
+      - ../../ml:/work/ml:ro
+      - ../../packages:/work/packages:ro
+      - ../../data/processed/kp-table-v4:/work/data/processed/kp-table-v4:ro
+      - *output
+    command:
+      - sh
+      - -ec
+      - |
+        test -f data/processed/kp-table-v4/training.parquet || {
+          echo 'Missing kp-table-v4/training.parquet. Build the v4 table before starting the cluster.' >&2
+          exit 1
+        }
+        run_dir=$$(mktemp -d data/processed/kp-cluster/v4-XXXXXXXX)
+        echo "Writing Spark cluster run to $$run_dir"
+        exec python -m ml.training.train_kp_model_v3 \
+          --master spark://spark-master:7077 \
+          --plan ml/training/kp_model_plan_v4.json \
+          --table data/processed/kp-table-v4 \
+          --output "$$run_dir/model" \
+          --runtime-report "$$run_dir/runtime.json" \
+          --min-fit-executors 2

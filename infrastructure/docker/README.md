@@ -69,6 +69,34 @@ docker compose -f infrastructure/compose/compose.ml.yaml run --rm kp-v3
 
 Steps whose output exists are skipped, so delete an output and those after it to repeat a step. The table step refuses a cache built with another shift method. Results and the one-time 2026 test: [kp-classifier-v3.md](../../docs/data/kp-classifier-v3.md).
 
-## Differences from the documented results
+## Train v4 on Spark Standalone
 
-Spark runs in local mode here, so results can differ slightly from runs on a cluster.
+Use the existing `data/processed/kp-table-v4/` with both `training.parquet` and `provenance.json`. If it is missing, build the OMNI cache and v4 table using the first two steps of the standard pipeline. The cluster job reads only the resulting 1998–2025 table. It compares all v4 candidates on the three chronological folds, applies the v4 threshold rule, refits the chosen model, and saves it separately from the model used by streaming.
+
+From the repository root with Docker Desktop running:
+
+```powershell
+docker compose -f infrastructure/compose/compose.ml-cluster.yaml build trainer
+docker compose -f infrastructure/compose/compose.ml-cluster.yaml up --no-build --abort-on-container-exit --exit-code-from trainer
+docker compose -f infrastructure/compose/compose.ml-cluster.yaml down
+```
+
+The master and driver run in separate containers. Two worker containers on the same host each supply two cores and 1 GiB of executor memory. The driver uses 2 GiB of heap. Allow additional memory in Docker Desktop for the OS, JVM overhead, and Python. Spark uses four as its default parallelism and four for SQL shuffles. Actual task counts vary by stage. The services use a separate Compose project and publish no ports. [Spark Standalone documentation](https://spark.apache.org/docs/4.0.0/spark-standalone.html)
+
+Each invocation creates a new directory under `data/processed/kp-cluster/v4-*/`. Docker shutdown leaves these files on the host:
+
+| File | Contents |
+|---|---|
+| `runtime.json` | Spark version and master, elapsed seconds including Spark startup and shutdown, configured parallelism, successful fit tasks by executor, and the number of completed fit stages grouped by task count. The task counts represent the partitions scheduled for each stage. |
+| `model/selection.json` | Input checksums, timings and scores for the candidates, validation metrics and threshold per plan, and final training row count. |
+| `model/pipeline/` | Fitted MLlib pipeline for this run. |
+
+The trainer reports failure if fewer than two remote executors complete a fit task. In the runtime report, `fit_stages_with_tasks_on_multiple_executors` counts stage attempts where work went to more than one executor. This excludes validation predictions and model saves. The local training command still defaults to `local[4]` and accepts `--master` for explicitly selecting a Spark master.
+
+The driver loads the prepared Parquet into pandas, defines the chronological splits, and calculates metrics. Spark executors do the MLlib fitting and scoring. This job measures training on a prepared table. The OMNI ETL remains a separate job.
+
+### Verification on 15 December 2026
+
+The Compose build succeeded. Spark 4.0.5 started one master and two worker containers on Docker Desktop with four logical CPUs and about 7.7 GiB of RAM available to Docker. The input was the v4 table with 81,815 blocks from 1998–2025. A snapshot of the Spark event log during validation showed 298 successful fit tasks on each worker and 149 fit stages with tasks on both. All three logistic regressions and the first GBT candidate completed their three validation folds.
+
+During the next GBT fit, Spark reported executor task failures and Docker Desktop began returning HTTP 500. The Windows C: volume reported zero free bytes. The run did not produce a final model or runtime report. After making disk space available and restoring access to Docker Desktop, rerun the commands above to measure a complete run and obtain the validation report. See the [previous local v4 results](../../docs/data/kp-classifier-v4.md) for the existing validation metrics.
